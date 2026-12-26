@@ -69,6 +69,38 @@ describe('非公開にするは公開済みの記事をリモートから取り�
       assert.deepStrictEqual(getPublishedReferredBy(ledgerPath, 'image/post/cat.jpg'), ['post/hello.md'])
     })
 
+    it('エディタを経ずに公開された記事（台帳に記録がない）がまだ参照している画像は、道連れにしない', async () => {
+      const { handlePublish } = await import('../../packages/editor/server/publish.js')
+      const { handleUnpublish } = await import('../../packages/editor/server/unpublish.js')
+      const dir = mkdtempSync(nodePath.join(tmpdir(), 'unpublish-unrecorded-referrer-'))
+      const srcDir = nodePath.join(dir, 'src')
+      mkdirSync(nodePath.join(srcDir, 'pages', 'post'), { recursive: true })
+      mkdirSync(nodePath.join(srcDir, 'image', 'post'), { recursive: true })
+      const ledgerPath = nodePath.join(srcDir, 'image-library.json')
+      const content = '本文\n![猫](/image/post/cat.jpg)'
+      const articleA = `${srcDir}/pages/post/a.md`
+      const articleB = `${srcDir}/pages/post/b.md`
+      const image = `${srcDir}/image/post/cat.jpg`
+      writeFileSync(image, 'x')
+      writeFileSync(articleA, content)
+      writeFileSync(articleB, content)
+      // 記事 A と画像は、エディタを経ずにすでにリモートに在る（台帳には何も記録されていない）
+      const remoteFiles = new Set([articleA, image])
+      const means = {
+        remoteState: { existsInRemote: async (f) => remoteFiles.has(f), diffFromRemote: async () => '' },
+        reflect: async (files) => { files.forEach(f => remoteFiles.add(f)); return { success: true } },
+        remove: async (files) => { files.forEach(f => remoteFiles.delete(f)); return { success: true } },
+      }
+
+      await handlePublish({ filePath: 'post/b.md', fileContent: content, srcDir, ledgerPath }, means)
+      const result = await handleUnpublish({ filePath: 'post/b.md', srcDir, ledgerPath }, means)
+
+      assert.strictEqual(result.success, true)
+      assert.strictEqual(remoteFiles.has(articleB), false, '記事 B はリモートから取り除かれる')
+      assert.strictEqual(remoteFiles.has(image), true, '記事 A が参照している画像はリモートに残る')
+      assert.deepStrictEqual(getPublishedReferredBy(ledgerPath, 'image/post/cat.jpg'), ['post/a.md'])
+    })
+
     it('台帳パスを渡さないときは、渡された srcDir から導く', async () => {
       const { handleUnpublish } = await import('../../packages/editor/server/unpublish.js')
       const dir = mkdtempSync(nodePath.join(tmpdir(), 'unpublish-syncer-default-ledger-'))

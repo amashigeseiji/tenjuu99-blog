@@ -1,5 +1,8 @@
 import nodePath from 'node:path'
 import { readLedger, setPublishedReferredBy, isDeclared, clearMovedFrom } from './imageLedger.js'
+import { collectArticleReferences as collectArticleReferencesFromPages } from './articleReferenceCollector.js'
+import { findReferencingArticles } from './referencingArticleFinder.js'
+import { getPublicationStatus } from './publicationStatus.js'
 
 /**
  * @vocab: 画像公開同期器
@@ -7,20 +10,48 @@ import { readLedger, setPublishedReferredBy, isDeclared, clearMovedFrom } from '
  * 記事の同期操作（公開・更新・非公開）ごとに呼び出す。その記事が今参照している画像集合
  * （非公開時は空配列）を画像台帳の #公開済み参照 に反映し、参照を失い #検出外参照宣言 もない
  * 画像をリモートから取り除く（#画像公開状態 のGC判定）。
+ * 台帳の記録は取り除く候補を挙げるところまでで、取り除く前に実際の記事を確かめる。台帳に記録が
+ * 残るのはエディタの同期操作を経た参照だけなので、エディタを経ずに公開された記事の参照は台帳に
+ * 載っていない。候補の画像を、リモートに在る他の記事（公開済み・更新あり）が手元の内容で参照して
+ * いれば取り除かず、その記事を #公開済み参照 に書き足す（台帳が実態に追いつく）。参照している
+ * 記事の公開状態を確認できないときも取り除かない（疑わしきは消さない）が、確認できていない参照は
+ * 台帳に書かない。記事の走査は候補があるときだけ、1回の呼び出しにつき1回行う。
  * リモートからの除去に失敗した画像については台帳を書き換えない。参照の記録がそのまま残ることで、
  * 次の同期で同じ画像がもう一度評価され、取り除きなおせる（台帳が「取り除いた」と言いながら
  * リモートに残る、という食い違いを作らない）。
  * @param {string} articlePath - 記事パス（pagesDir からの相対パス、例: `post/hello.md`）
  * @param {string[]} currentImageRefs - 記事が現在参照している画像パス（srcDir からの相対パス、例: `src/image/post/cat.jpg`）。非公開時は空配列
- * @param {{ srcDir: string, ledgerPath: string }} deps
+ * @param {{ srcDir: string, ledgerPath: string, collectArticleReferences?: (pagesDir: string) => import('./articleReferenceCollector.js').ArticleImageReferences[] }} deps
+ *   collectArticleReferences: 記事参照コレクター（既定は実物。差し替えは検証用）
  * @param {import('@tenjuu99/blog/lib/publishing/publicationMeans.js').PublicationMeans} means
  * @returns {Promise<{ removed: string[], removedMovedFrom: string[], failed: string[] }>}
  *   removed: 取り除いた画像パス / removedMovedFrom: 取り除いた #移動元パス /
  *   failed: 取り除こうとして失敗した画像パス（移動元パスを含む）
  */
 export async function syncImagePublicationState(articlePath, currentImageRefs, deps, means) {
-  const { srcDir, ledgerPath } = deps
+  const { srcDir, ledgerPath, collectArticleReferences = collectArticleReferencesFromPages } = deps
   const imageDir = nodePath.join(srcDir, 'image')
+
+  let otherArticleReferences = null
+  /**
+   * 台帳の記録によらず、手元の記事内容から画像を参照している他の記事を探す。
+   * @param {string} imagePath
+   * @returns {Promise<{ published: string[], unconfirmed: boolean }>}
+   *   published: リモートに在る（公開済み・更新あり）参照記事 / unconfirmed: 公開状態を確認できない参照記事があるか
+   */
+  const findOtherReferrers = async (imagePath) => {
+    otherArticleReferences ??= collectArticleReferences(nodePath.join(srcDir, 'pages'))
+      .filter(article => article.path !== articlePath)
+    const referrers = await findReferencingArticles(
+      imagePath,
+      otherArticleReferences,
+      path => getPublicationStatus(`${srcDir}/pages/${path}`, means.remoteState)
+    )
+    return {
+      published: referrers.filter(a => a.status === 'published' || a.status === 'modified').map(a => a.path),
+      unconfirmed: referrers.some(a => a.status === 'unknown'),
+    }
+  }
   const currentLedgerKeys = new Set(
     currentImageRefs.map(f => `image/${nodePath.relative(imageDir, f)}`)
   )
@@ -40,6 +71,11 @@ export async function syncImagePublicationState(articlePath, currentImageRefs, d
     const after = currentLedgerKeys.has(imagePath) ? [...withoutArticle, articlePath] : withoutArticle
 
     if (after.length === 0 && !isDeclared(ledgerPath, imagePath)) {
+      const others = await findOtherReferrers(imagePath)
+      if (others.published.length > 0 || others.unconfirmed) {
+        setPublishedReferredBy(ledgerPath, imagePath, others.published)
+        continue
+      }
       const fullPath = nodePath.join(imageDir, imagePath.slice('image/'.length))
       const result = await means.remove([fullPath])
       if (!result.success) {

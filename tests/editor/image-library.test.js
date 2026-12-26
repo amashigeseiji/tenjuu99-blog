@@ -924,6 +924,112 @@ describe('画像公開同期器は記事の同期操作の結果を画像台帳�
   })
 })
 
+describe('画像公開同期器は台帳に記録のない公開中の記事が参照している画像を取り除かず、その参照を台帳に書き足せる', () => {
+  /**
+   * 台帳上は post/hello.md だけが cat.jpg を参照している状態で、
+   * 台帳に載っていない記事 post/world.md も手元で cat.jpg を参照している、という場面を作る。
+   * @param {string} prefix - 一時ディレクトリ名の接頭辞
+   * @param {{ existsInRemote: Function, diffFromRemote: Function }} remoteState
+   * @returns {{ srcDir: string, ledgerPath: string, removed: string[], means: object }}
+   */
+  function setup(prefix, remoteState) {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), prefix))
+    const srcDir = path.join(tmpDir, 'src')
+    fs.mkdirSync(path.join(srcDir, 'pages', 'post'), { recursive: true })
+    fs.writeFileSync(path.join(srcDir, 'pages', 'post', 'world.md'), '---\ncover: /image/post/cat.jpg\n---\n本文')
+    const ledgerPath = path.join(srcDir, 'image-library.json')
+    setPublishedReferredBy(ledgerPath, 'image/post/cat.jpg', ['post/hello.md'])
+    const removed = []
+    const means = {
+      remoteState,
+      remove: async (files) => { removed.push(...files); return { success: true } },
+    }
+    return { srcDir, ledgerPath, removed, means }
+  }
+
+  it('公開済みの記事が参照している画像は取り除かず、その記事を公開済み参照に書き足す', async () => {
+    const { srcDir, ledgerPath, removed, means } = setup('syncer-unrecorded-published-', {
+      existsInRemote: async () => true,
+      diffFromRemote: async () => '',
+    })
+    const result = await syncImagePublicationState('post/hello.md', [], { srcDir, ledgerPath }, means)
+    assert.deepStrictEqual(removed, [])
+    assert.deepStrictEqual(result.removed, [])
+    assert.deepStrictEqual(result.failed, [])
+    assert.deepStrictEqual(getPublishedReferredBy(ledgerPath, 'image/post/cat.jpg'), ['post/world.md'])
+  })
+
+  it('更新ありの記事（リモートに在り、手元に未公開の変更がある）が参照している画像も取り除かない', async () => {
+    const { srcDir, ledgerPath, removed, means } = setup('syncer-unrecorded-modified-', {
+      existsInRemote: async () => true,
+      diffFromRemote: async () => 'diff --git ...',
+    })
+    await syncImagePublicationState('post/hello.md', [], { srcDir, ledgerPath }, means)
+    assert.deepStrictEqual(removed, [])
+    assert.deepStrictEqual(getPublishedReferredBy(ledgerPath, 'image/post/cat.jpg'), ['post/world.md'])
+  })
+
+  it('未公開の記事が参照しているだけの画像は取り除く', async () => {
+    const { srcDir, ledgerPath, removed, means } = setup('syncer-unrecorded-new-', {
+      existsInRemote: async () => false,
+      diffFromRemote: async () => '',
+    })
+    const result = await syncImagePublicationState('post/hello.md', [], { srcDir, ledgerPath }, means)
+    assert.deepStrictEqual(removed, [`${srcDir}/image/post/cat.jpg`])
+    assert.deepStrictEqual(result.removed, ['image/post/cat.jpg'])
+    assert.deepStrictEqual(getPublishedReferredBy(ledgerPath, 'image/post/cat.jpg'), [])
+  })
+
+  it('参照している記事の公開状態が確認できないときは取り除かない（確認できていない参照は台帳に書かない）', async () => {
+    const { srcDir, ledgerPath, removed, means } = setup('syncer-unrecorded-unknown-', {
+      existsInRemote: async () => { throw new Error('リモートを参照できません') },
+      diffFromRemote: async () => '',
+    })
+    const result = await syncImagePublicationState('post/hello.md', [], { srcDir, ledgerPath }, means)
+    assert.deepStrictEqual(removed, [])
+    assert.deepStrictEqual(result.removed, [])
+    assert.deepStrictEqual(getPublishedReferredBy(ledgerPath, 'image/post/cat.jpg'), [])
+  })
+
+  it('同期している記事自身は、手元の内容がまだ画像を参照していても他の参照として数えない', async () => {
+    const { srcDir, ledgerPath, removed, means } = setup('syncer-unrecorded-self-', {
+      existsInRemote: async (f) => f.endsWith('post/hello.md'),
+      diffFromRemote: async () => '',
+    })
+    fs.writeFileSync(path.join(srcDir, 'pages', 'post', 'hello.md'), '![猫](/image/post/cat.jpg)')
+    await syncImagePublicationState('post/hello.md', [], { srcDir, ledgerPath }, means)
+    assert.deepStrictEqual(removed, [`${srcDir}/image/post/cat.jpg`])
+  })
+
+  it('取り除く候補が複数あっても、記事の走査は1回で済ませる', async () => {
+    const { srcDir, ledgerPath, means } = setup('syncer-unrecorded-scan-once-', {
+      existsInRemote: async () => false,
+      diffFromRemote: async () => '',
+    })
+    setPublishedReferredBy(ledgerPath, 'image/post/dog.jpg', ['post/hello.md'])
+    let scans = 0
+    const collectArticleReferences = () => { scans++; return [] }
+    const result = await syncImagePublicationState(
+      'post/hello.md', [], { srcDir, ledgerPath, collectArticleReferences }, means
+    )
+    assert.deepStrictEqual(result.removed, ['image/post/cat.jpg', 'image/post/dog.jpg'])
+    assert.strictEqual(scans, 1)
+  })
+
+  it('取り除く候補がなければ、記事を走査しない', async () => {
+    const { srcDir, ledgerPath, means } = setup('syncer-unrecorded-no-scan-', {
+      existsInRemote: async () => true,
+      diffFromRemote: async () => '',
+    })
+    let scans = 0
+    const collectArticleReferences = () => { scans++; return [] }
+    await syncImagePublicationState(
+      'post/hello.md', [`${srcDir}/image/post/cat.jpg`], { srcDir, ledgerPath, collectArticleReferences }, means
+    )
+    assert.strictEqual(scans, 0)
+  })
+})
+
 describe('検出外参照宣言エンドポイントは画像への宣言の付与・解除を受け付けて画像台帳に反映できる', () => {
   it('宣言を付与できる', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'declaration-endpoint-'))
