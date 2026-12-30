@@ -226,6 +226,120 @@
       "src": "lib/pageData.js"
     },
     {
+      "name": "テンプレート制作者",
+      "en": "TemplateMaker",
+      "context": "ssg-core",
+      "domain": "actor",
+      "definition": "サイトの見た目（ #テンプレート一式 ）を作り、 #テンプレートの置き場 で共有する役割。git を使い、 #作成者 とは別のコンピュータで、作成者の進み具合と関係なく作業する。",
+      "relations": [
+        { "type": "references", "target": "テンプレート一式", "note": "作って共有する対象" },
+        { "type": "references", "target": "作成者", "context": "editor", "note": "対になる役割" }
+      ],
+      "src": null
+    },
+    {
+      "name": "テンプレート一式",
+      "en": "TemplateSet",
+      "context": "ssg-core",
+      "domain": "application",
+      "definition": "サイトの見た目を決める資材のまとまり。 #テンプレート ・CSS・ #ヘルパー関数 と、それらに結びついた設定からなる。 #テンプレート制作者 の持ち物で、 #作成者 の持ち物（ #原稿 ・画像・サイト固有の設定）には含まれない。",
+      "relations": [
+        { "type": "references", "target": "テンプレート", "note": "中身" },
+        { "type": "references", "target": "ヘルパー関数", "note": "中身" },
+        { "type": "references", "target": "パッケージ", "note": "同じ種類の資材をまとめる。違いは持ち主と置き場" },
+        { "type": "references", "target": "ビルド", "note": "使われる先" },
+        { "type": "references", "target": "テンプレート制作者", "note": "持ち主" },
+        { "type": "references", "target": "原稿", "context": "publishing", "note": "別の持ち物" }
+      ],
+      "src": null
+    },
+    {
+      "name": "テンプレートの置き場",
+      "en": "TemplateSource",
+      "context": "ssg-core",
+      "domain": "application",
+      "definition": " #テンプレート一式 を共有する場所。 #原稿 の #リモート とは別の場所。 #作成者 の側からは読むだけで、書き換えない。",
+      "relations": [
+        { "type": "references", "target": "テンプレート一式", "note": "置かれるもの" },
+        { "type": "references", "target": "リモート", "context": "publishing", "note": "別の場所" },
+        { "type": "references", "target": "認証情報", "context": "publishing", "note": "非公開の置き場に届くために要る" }
+      ],
+      "src": null
+    },
+    {
+      "name": "テンプレートの指定",
+      "en": "TemplateDesignation",
+      "context": "ssg-core",
+      "domain": "application",
+      "definition": "コンテンツルートが、どの #テンプレートの置き場 の #テンプレート一式 を使うかを示すこと。サイト固有の設定の一部。指定が無ければ、これまでどおり #原稿 と同じ場所の #テンプレート を使う。",
+      "relations": [
+        { "type": "references", "target": "テンプレートの置き場", "note": "指す先" },
+        { "type": "references", "target": "テンプレート一式", "note": "使う対象" }
+      ],
+      "src": null
+    },
+    {
+      "name": "テンプレート指定読み取り器",
+      "en": "TemplateDesignationReader",
+      "context": "ssg-core",
+      "domain": "solution",
+      "definition": "サイト固有の設定から #テンプレートの指定 を読み取る装置。指定が無いコンテンツルートでは「指定なし」を返し、これまでどおりの動きに任せる。",
+      "relations": [
+        { "type": "references", "target": "テンプレートの指定", "note": "読み取る対象" }
+      ],
+      "src": "lib/templateDesignationReader.js"
+    },
+    {
+      "name": "テンプレート取り寄せ器",
+      "en": "TemplateSetFetcher",
+      "context": "ssg-core",
+      "domain": "solution",
+      "definition": " #テンプレートの指定 が指す #テンプレートの置き場 から #テンプレート一式 を取り寄せ、 #作成者 の持ち物の外に置く装置。コンテンツルートを開くたびに、置き場の最新の内容に置き換える。",
+      "relations": [
+        { "type": "references", "target": "テンプレートの指定", "note": "入力" },
+        { "type": "references", "target": "テンプレートの置き場", "note": "取り寄せ元" },
+        { "type": "references", "target": "テンプレート一式", "note": "取り寄せる対象" },
+        { "type": "references", "target": "置き場読み取り口", "note": "読む手段として使う" }
+      ],
+      "src": "lib/templateSetFetcher.js"
+    },
+    {
+      "name": "置き場読み取り口",
+      "en": "TemplateSourceReader",
+      "context": "ssg-core",
+      "domain": "solution",
+      "definition": " #テンプレートの置き場 の内容を読む口。読むだけで、置き場の内容を書き換えない。",
+      "relations": [
+        { "type": "references", "target": "テンプレートの置き場", "note": "読む対象" }
+      ],
+      "src": "lib/templateSourceReader.js"
+    },
+    {
+      "name": "設定合成器",
+      "en": "ConfigComposer",
+      "context": "ssg-core",
+      "domain": "solution",
+      "definition": "サイト固有の設定と、 #テンプレート一式 に結びついた設定を、 #ビルド が使う一つの設定に合わせる装置。二つの設定はそれぞれ持ち主が違い、どちらのファイルも書き換えない。",
+      "relations": [
+        { "type": "references", "target": "テンプレート一式", "note": "設定の出どころの一方" },
+        { "type": "references", "target": "ビルド", "note": "合わせた設定の使い手" }
+      ],
+      "src": "lib/configComposer.js"
+    },
+    {
+      "name": "ソース重ね合わせ器",
+      "en": "SourceOverlayer",
+      "context": "ssg-core",
+      "domain": "solution",
+      "definition": "取り寄せた #テンプレート一式 を、 #キャッシュ に #原稿 より先に重ねる装置。あとから重なる原稿の側が優先される。",
+      "relations": [
+        { "type": "references", "target": "テンプレート一式", "note": "重ねる対象" },
+        { "type": "references", "target": "キャッシュ", "note": "重ねる先" },
+        { "type": "references", "target": "パッケージ", "note": "同じ「先に重ねて、あとから上書きされる」順序に従う" }
+      ],
+      "src": "lib/sourceOverlayer.js"
+    },
+    {
       "name": "サーバーハンドラー",
       "en": "ServerHandler",
       "context": "server",
