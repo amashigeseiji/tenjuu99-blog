@@ -3,7 +3,7 @@ import assert from 'node:assert'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { read, currentVersion, localLocation } from '../../lib/templateSourceReader.js'
+import { read, currentVersion, localLocation, unreachableReason } from '../../lib/templateSourceReader.js'
 import { createFakeGitHubSource } from './fixtures/fakeGitHubSource.js'
 
 /**
@@ -154,5 +154,64 @@ describe('置き場読み取り口は、置き場の内容を書き換えずに�
     const designation = { means: 'github', github: { owner: 'o', repo: 'r' } }
 
     assert.strictEqual(localLocation(designation, { contentRoot: os.tmpdir() }), null)
+  })
+})
+
+describe('置き場読み取り口は、読めなかったわけを、届かない理由の種類として伝えられる', () => {
+  /**
+   * GitHub の置き場を読もうとして出た誤りを受け取る。
+   * @param {{ fetch: typeof fetch, token?: string|null }} how
+   * @returns {Promise<unknown>}
+   */
+  const failureOf = async ({ fetch, token = 't' }) => {
+    const contentRoot = makeDir('root-', {})
+    const source = createFakeGitHubSource({ 'template/default.html': 'maker' })
+    try {
+      await read(source.designation(), path.join(contentRoot, 'out'), {
+        contentRoot, fetch, credentialProvider: async () => (token ? { token } : null),
+      })
+      return null
+    } catch (e) {
+      return e
+    } finally {
+      fs.rmSync(contentRoot, { recursive: true })
+    }
+  }
+  const respond = (status, message) => async () => new Response(JSON.stringify({ message }), { status })
+
+  it('通信できなかったときは「通信できない」', async () => {
+    const error = await failureOf({ fetch: async () => { throw new Error('ENOTFOUND') } })
+    assert.strictEqual(unreachableReason(error), 'offline')
+  })
+
+  it('認証情報が無いときは「認証情報が無い」', async () => {
+    const error = await failureOf({ fetch: respond(200, ''), token: null })
+    assert.strictEqual(unreachableReason(error), 'noCredential')
+  })
+
+  it('認証情報が通らないときは「認証情報が通らない」', async () => {
+    const error = await failureOf({ fetch: respond(401, 'Bad credentials') })
+    assert.strictEqual(unreachableReason(error), 'unauthorized')
+  })
+
+  it('GitHub の置き場が見つからないときは「置き場が見つからない」', async () => {
+    const error = await failureOf({ fetch: respond(404, 'Not Found') })
+    assert.strictEqual(unreachableReason(error), 'notFound')
+  })
+
+  it('手元の置き場が見つからないときも「置き場が見つからない」', async () => {
+    const contentRoot = makeDir('root-', {})
+    const error = await read({ means: 'local', path: './no-such' }, path.join(contentRoot, 'out'), { contentRoot }).catch(e => e)
+    assert.strictEqual(unreachableReason(error), 'notFound')
+    fs.rmSync(contentRoot, { recursive: true })
+  })
+
+  it('置き場が応じたが読めなかったときは「その他」', async () => {
+    const error = await failureOf({ fetch: respond(500, 'boom') })
+    assert.strictEqual(unreachableReason(error), 'other')
+  })
+
+  it('置き場に届かないこと以外の誤りには、理由を付けない', () => {
+    assert.strictEqual(unreachableReason(new TypeError('x is not a function')), null)
   })
 })

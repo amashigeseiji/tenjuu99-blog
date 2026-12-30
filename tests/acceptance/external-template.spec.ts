@@ -37,6 +37,8 @@ let authorRoot: string
 let server: ChildProcess
 let fakeGitHub: http.Server
 let lookCalls: Array<{ method: string, path: string }>
+/** テンプレートの置き場に届かない状況（null なら届く）。offline: 通信できない／unauthorized: 認証が通らない */
+let lookFailure: null | 'offline' | 'unauthorized' = null
 
 const git = (args: string, cwd: string) => execSync(`git ${args}`, { cwd, stdio: 'pipe' }).toString()
 const initClone = (origin: string, dir: string, name: string) => {
@@ -199,6 +201,12 @@ test.beforeAll(async () => {
     for await (const c of req) chunks.push(c as Buffer)
     const body = chunks.length ? Buffer.concat(chunks).toString() : undefined
     const target = (req.url ?? '').startsWith('/repos/acceptance/look/') ? look : content
+    if (target === look && lookFailure === 'offline') { req.socket.destroy(); return }
+    if (target === look && lookFailure === 'unauthorized') {
+      res.writeHead(401, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ message: 'Bad credentials' }))
+      return
+    }
     const response = await target.fetch(`http://127.0.0.1:${GITHUB_PORT}${req.url}`, { method: req.method, headers: req.headers as any, body })
     res.writeHead(response.status, { 'content-type': 'application/json' })
     res.end(await response.text())
@@ -301,7 +309,86 @@ test.describe('US-01: 別の人が管理するテンプレートを、原稿と�
     expect(lookCalls.filter(c => c.method !== 'GET')).toEqual([])
   })
 
-  test.fixme('シナリオ 5: テンプレートに届かないとき、理由が分かる（次のフェーズで扱う）', async () => {})
+  test('シナリオ 5: テンプレートに届かないとき、理由が分かる', async ({ page }) => {
+    test.setTimeout(180000)
+    const notice = page.locator('#templateSetAvailabilityNotice')
+    try {
+      // ── 通信できない（前に開いたことがあり、前に取り寄せた一式が手元にある）──
+      // Given: テンプレートの指定が済んだコンテンツルートがあり、テンプレートの置き場と通信できない
+      const filename = 'external-template-s5.md'
+      writeArticle(filename, '# 届かないときの記事\n')
+      await closeContentRoot()
+      lookFailure = 'offline'
+
+      // When: コンテンツルートを開き、記事を開く
+      await openContentRoot()
+      await openArticle(page, filename)
+
+      // Then: テンプレートが最新でないことと、その理由が、作成者の言葉で示される
+      await expect(notice).toBeVisible()
+      await expect(notice).toContainText('最新のテンプレートを確かめられませんでした')
+      await expect(notice).toContainText('通信できませんでした')
+      await expect(notice).not.toContainText(/Error|GitHub|fetch failed/)
+      // And: 原稿は失われず、書き続けられる（前に取り寄せた見た目でプレビューも出る）
+      const preview = await writeAndReadPreview(page, '## 通信できなくても書ける見出し')
+      expect(preview).toContain('<meta name="look"')
+      await expect.poll(() => fs.readFileSync(authorSrc('pages', filename), 'utf-8')).toContain('通信できなくても書ける見出し')
+
+    } finally {
+      // 届く状態に戻して開き直す（後続のシナリオのため）
+      await page.goto('about:blank')
+      await closeContentRoot()
+      lookFailure = null
+      await openContentRoot()
+    }
+
+    // 届くようになってから開き直すと、表示は消えて最新の見た目になる
+    await openArticle(page, 'external-template-s5.md')
+    await expect(notice).toBeHidden()
+    const preview = await writeAndReadPreview(page, '## 届くようになった見出し')
+    expect(preview).toContain('<meta name="look" content="v2">')
+  })
+
+  test('シナリオ 5（初めて開くとき）: 前に取り寄せた一式が無ければ開かず、理由が分かる', async () => {
+    test.setTimeout(120000)
+    const templateSetDir = path.join(authorRoot, '.blog', 'template-set')
+    const filename = 'external-template-s5.md'
+    const before = fs.readFileSync(authorSrc('pages', filename), 'utf-8')
+    try {
+      // Given: テンプレートの置き場の認証が通らず、前に取り寄せた一式も無い（初めて開くのと同じ）
+      await closeContentRoot()
+      fs.rmSync(templateSetDir, { recursive: true, force: true })
+      fs.rmSync(`${templateSetDir}.version.json`, { force: true })
+      lookFailure = 'unauthorized'
+
+      // When: コンテンツルートを開く
+      const opened = spawn(process.execPath, [path.join(repoRoot, 'bin', 'server')], {
+        cwd: authorRoot,
+        env: { HOME: process.env.HOME ?? '', PATH: path.join(fixtureRoot, 'bin-without-git'), PORT: String(PORT) },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      let output = ''
+      opened.stdout.on('data', d => { output += d })
+      opened.stderr.on('data', d => { output += d })
+      const exitCode = await new Promise<number | null>(resolve => opened.once('exit', code => resolve(code)))
+
+      // Then: テンプレートを使えないことと、その理由が、作成者の言葉で示される
+      //       （開かずに止まり、最後に出る文がその理由になる。アプリの起動失敗の画面はこの文を見せる）
+      expect(exitCode).not.toBe(0)
+      const lastLine = output.trim().split('\n').pop() ?? ''
+      expect(lastLine).toContain('テンプレートを取り寄せられないため、開けませんでした')
+      expect(lastLine).toContain('認証情報が通りませんでした')
+      expect(lastLine).toContain('開き直してください')
+      expect(lastLine).not.toMatch(/Error|Bad credentials|401/)
+      // And: 原稿は失われていない
+      expect(fs.readFileSync(authorSrc('pages', filename), 'utf-8')).toBe(before)
+      expect(templateFilesInAuthorSrc()).toEqual([])
+    } finally {
+      // 届く状態に戻して開き直す（後続のシナリオのため）
+      lookFailure = null
+      await openContentRoot()
+    }
+  })
 
   test('シナリオ 6: テンプレートを別に管理しない運用は、これまでどおり動く', async ({ page, request }) => {
     // Given: テンプレートが原稿と同じ置き場にある、これまでどおりのコンテンツルート

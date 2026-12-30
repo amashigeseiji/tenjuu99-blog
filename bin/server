@@ -1,7 +1,19 @@
 #!/usr/bin/env node
 
-import server from '../lib/server.js'
-import generate from '../lib/generate.js'
+import { templateSetAvailability } from '../lib/config.js'
+import { shouldStop } from '../lib/templateSetFetcher.js'
+import { noticeFor } from '../packages/editor/js/templateSetAvailabilityNotice.js'
+
+// テンプレートの置き場に届かず、前に取り寄せた一式も無いときは、開かずに止まる。
+// 止まる理由は作成者の言葉で、最後の出力として残す（アプリの起動失敗の画面はサーバーの直近の出力を見せる）。
+// 前に取り寄せた一式があるときは止まらない（エディタの画面に理由が出る）。
+if (shouldStop('open', templateSetAvailability)) {
+  console.error(noticeFor(templateSetAvailability))
+  process.exit(1)
+}
+
+const { default: server } = await import('../lib/server.js')
+const { default: generate } = await import('../lib/generate.js')
 
 generate()
 const httpServer = server().listen(process.env.PORT || 8000)

@@ -1,4 +1,12 @@
 #!/usr/bin/env node
 
+import { templateSetAvailability } from '../lib/config.js'
+import { shouldStop } from '../lib/templateSetFetcher.js'
 import generate from '../lib/generate.js'
+
+// テンプレートの置き場に届かないときは、古い・テンプレートなしのサイトを黙って作らずに止まる。
+if (shouldStop('build', templateSetAvailability)) {
+  console.error(`テンプレートの置き場に届かないため、ビルドを止めました: ${templateSetAvailability.detail}`)
+  process.exit(1)
+}
 generate()

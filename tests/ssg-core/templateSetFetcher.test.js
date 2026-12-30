@@ -3,7 +3,7 @@ import assert from 'node:assert'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { fetch, refresh, defaultTemplateSetLocation } from '../../lib/templateSetFetcher.js'
+import { fetch, refresh, open, shouldStop, defaultTemplateSetLocation } from '../../lib/templateSetFetcher.js'
 import { createFakeGitHubSource } from './fixtures/fakeGitHubSource.js'
 
 /**
@@ -169,5 +169,103 @@ describe('テンプレート取り寄せ器は、開くたびに、置き場の�
       assert.strictEqual(fs.readFileSync(path.join(destination, 'template/default.html'), 'utf8'), 'v1')
       fs.rmSync(contentRoot, { recursive: true })
     })
+  })
+})
+
+describe('テンプレート取り寄せ器は、置き場に届かないとき、止まらずに、取り寄せ状態を届かない理由つきで返せる', () => {
+  it('置き場に届いたときは「最新」で、理由は無い', async () => {
+    const { parent, contentRoot, designation } = setup({ 'template/default.html': 'v1' })
+    const destination = defaultTemplateSetLocation(contentRoot)
+
+    const opened = await open(designation, destination, { contentRoot })
+
+    assert.deepStrictEqual(opened.availability, { state: 'latest', reason: null })
+    assert.strictEqual(fs.readFileSync(path.join(opened.templateSet.dir, 'template/default.html'), 'utf8'), 'v1')
+    fs.rmSync(parent, { recursive: true })
+  })
+
+  it('届かないとき、前に取り寄せた一式があれば「前のまま」で、その一式と理由を返す', async () => {
+    const { parent, source, contentRoot, designation } = setup({ 'template/default.html': 'v1', 'blog.json': '{"helper":"tool.js"}' })
+    const destination = defaultTemplateSetLocation(contentRoot)
+    await open(designation, destination, { contentRoot })
+
+    fs.rmSync(source, { recursive: true })
+    const opened = await open(designation, destination, { contentRoot })
+
+    assert.deepStrictEqual([opened.availability.state, opened.availability.reason], ['previous', 'notFound'])
+    assert.strictEqual(fs.readFileSync(path.join(opened.templateSet.dir, 'template/default.html'), 'utf8'), 'v1')
+    assert.deepStrictEqual(opened.templateSet.config, { helper: 'tool.js' })
+    fs.rmSync(parent, { recursive: true })
+  })
+
+  it('届かないとき、前に取り寄せた一式が無ければ「なし」で、一式は無く、理由を返す', async () => {
+    const { parent, source, contentRoot, designation } = setup({ 'template/default.html': 'v1' })
+    fs.rmSync(source, { recursive: true })
+
+    const opened = await open(designation, defaultTemplateSetLocation(contentRoot), { contentRoot })
+
+    assert.deepStrictEqual([opened.availability.state, opened.availability.reason], ['none', 'notFound'])
+    assert.strictEqual(opened.templateSet, null)
+    fs.rmSync(parent, { recursive: true })
+  })
+
+  it('前に取り寄せた一式が別の指定のものなら、使わずに「なし」にする', async () => {
+    const { parent, contentRoot, designation } = setup({ 'template/default.html': 'v1' })
+    const destination = defaultTemplateSetLocation(contentRoot)
+    await open(designation, destination, { contentRoot })
+
+    const opened = await open({ means: 'local', path: '../another' }, destination, { contentRoot })
+
+    assert.deepStrictEqual([opened.availability.state, opened.availability.reason], ['none', 'notFound'])
+    assert.strictEqual(opened.templateSet, null)
+    fs.rmSync(parent, { recursive: true })
+  })
+
+  it('版のある置き場（GitHub）と通信できないときも、前に取り寄せた一式で「前のまま」になる', async () => {
+    const contentRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'fetcher-gh-'))
+    const source = createFakeGitHubSource({ 'template/default.html': 'v1' })
+    const destination = defaultTemplateSetLocation(contentRoot)
+    const credentialProvider = async () => ({ token: 't' })
+    await open(source.designation(), destination, { contentRoot, fetch: source.fetch, credentialProvider })
+
+    const offline = async () => { throw new Error('ENOTFOUND') }
+    const opened = await open(source.designation(), destination, { contentRoot, fetch: offline, credentialProvider })
+
+    assert.deepStrictEqual([opened.availability.state, opened.availability.reason], ['previous', 'offline'])
+    assert.strictEqual(fs.readFileSync(path.join(opened.templateSet.dir, 'template/default.html'), 'utf8'), 'v1')
+    fs.rmSync(contentRoot, { recursive: true })
+  })
+
+  it('置き場に届かないこと以外の誤りは、そのまま誤りにする', async () => {
+    const { parent, contentRoot } = setup({ 'template/default.html': 'v1' })
+    await assert.rejects(open({ means: 'unknown-means' }, defaultTemplateSetLocation(contentRoot), { contentRoot }))
+    fs.rmSync(parent, { recursive: true })
+  })
+})
+
+describe('テンプレート取り寄せ器は、取り寄せ状態から、開くこと・ビルドすることを止めるべきかを答えられる', () => {
+  const latest = { state: 'latest', reason: null }
+  const previous = { state: 'previous', reason: 'offline' }
+  const none = { state: 'none', reason: 'noCredential' }
+
+  it('開くとき: 一式が無い（なし）ときだけ止める。前のままなら開ける', () => {
+    assert.strictEqual(shouldStop('open', latest), false)
+    assert.strictEqual(shouldStop('open', previous), false)
+    assert.strictEqual(shouldStop('open', none), true)
+  })
+
+  it('ビルドするとき: 最新でなければ止める（古い・テンプレートなしのサイトを黙って作らない）', () => {
+    assert.strictEqual(shouldStop('build', latest), false)
+    assert.strictEqual(shouldStop('build', previous), true)
+    assert.strictEqual(shouldStop('build', none), true)
+  })
+
+  it('テンプレートの指定が無いコンテンツルート（取り寄せ状態が無い）では、どちらも止めない', () => {
+    assert.strictEqual(shouldStop('open', null), false)
+    assert.strictEqual(shouldStop('build', null), false)
+  })
+
+  it('知らない使い方を聞かれたら、誤りにする', () => {
+    assert.throws(() => shouldStop('publish', latest))
   })
 })
