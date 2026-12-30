@@ -142,7 +142,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
     fileMenu.addItem(switchItem)
     fileMenuItem.submenu = fileMenu
 
+    mainMenu.addItem(makeEditMenuItem())
+
     NSApp.mainMenu = mainMenu
+  }
+
+  /// 「編集」メニューを組み立てる（手動検証のみ）。
+  /// macOS では ⌘X/⌘C/⌘V などはメニュー項目のキー操作として処理されるため、
+  /// このメニューが無いと編集画面（WKWebView）でカット・コピー・ペースト等が効かない。
+  /// 各項目は target を指定せず、フォーカスのあるビューへレスポンダチェーン経由で届ける。
+  private func makeEditMenuItem() -> NSMenuItem {
+    let editMenuItem = NSMenuItem()
+    let editMenu = NSMenu(title: "編集")
+
+    editMenu.addItem(withTitle: "取り消す", action: Selector(("undo:")), keyEquivalent: "z")
+    // 大文字の keyEquivalent は Shift 併用（⇧⌘Z）を意味する
+    editMenu.addItem(withTitle: "やり直す", action: Selector(("redo:")), keyEquivalent: "Z")
+    editMenu.addItem(.separator())
+    editMenu.addItem(withTitle: "カット", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+    editMenu.addItem(withTitle: "コピー", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+    editMenu.addItem(withTitle: "ペースト", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+    editMenu.addItem(
+      withTitle: "すべてを選択", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+
+    editMenuItem.submenu = editMenu
+    return editMenuItem
   }
 
   /// コンテンツルート切り替え: 選びなおしの切り替え結果に応じて、コンテンツルート記憶を書き換え
