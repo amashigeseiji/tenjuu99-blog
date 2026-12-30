@@ -1,4 +1,4 @@
-import sharp from 'sharp'
+import sharp from '@tenjuu99/blog/lib/sharp.js'
 
 export const ext = 'webp'
 
