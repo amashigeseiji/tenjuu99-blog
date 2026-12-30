@@ -3,7 +3,7 @@ import assert from 'node:assert'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { read, currentVersion } from '../../lib/templateSourceReader.js'
+import { read, currentVersion, localLocation } from '../../lib/templateSourceReader.js'
 import { createFakeGitHubSource } from './fixtures/fakeGitHubSource.js'
 
 /**
@@ -141,5 +141,18 @@ describe('置き場読み取り口は、置き場の内容を書き換えずに�
     assert.strictEqual(await currentVersion({ means: 'local', path: source }, { contentRoot }), null)
     assert.strictEqual(await read({ means: 'local', path: source }, path.join(contentRoot, 'out'), { contentRoot }), null)
     for (const d of [source, contentRoot]) fs.rmSync(d, { recursive: true })
+  })
+
+  it('手元の置き場の場所が分かる（相対指定はコンテンツルートを基準にする）', () => {
+    const contentRoot = path.join(os.tmpdir(), 'content-root')
+
+    assert.strictEqual(localLocation({ means: 'local', path: '../look' }, { contentRoot }), path.join(os.tmpdir(), 'look'))
+    assert.strictEqual(localLocation({ means: 'local', path: '/abs/look' }, { contentRoot }), '/abs/look')
+  })
+
+  it('手元に無い置き場（GitHub）には、手元の場所が無い', () => {
+    const designation = { means: 'github', github: { owner: 'o', repo: 'r' } }
+
+    assert.strictEqual(localLocation(designation, { contentRoot: os.tmpdir() }), null)
   })
 })

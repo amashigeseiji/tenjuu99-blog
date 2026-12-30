@@ -2,6 +2,7 @@
 
 import { spawn } from 'child_process'
 import { srcDir, watch as watchDir, packageDir, packageDirCore } from '../lib/dir.js'
+import { templateSourceLocation } from '../lib/config.js'
 import { watchers, watch } from '../lib/watcher.js'
 import path from 'path'
 import { fileURLToPath } from 'url';
@@ -11,8 +12,11 @@ const libDir = path.dirname(__filename) + '/../lib/'
 const binDir = path.dirname(__filename) + '/../bin/'
 
 const imageDir = path.join(srcDir, 'image')
+// テンプレートの置き場が手元にあるときは、そこも見張る（置き場を書き換えたら、取り寄せ直して再起動する）
+const templateSourceDirs = templateSourceLocation ? [templateSourceLocation] : []
+const templateSourceGitDir = templateSourceLocation ? path.join(templateSourceLocation, '.git') : null
 watchers.push({
-  paths: [srcDir, libDir, packageDirCore],
+  paths: [srcDir, libDir, packageDirCore, ...templateSourceDirs],
   event: ['change', 'add', 'unlink'],
   callback: async (path) => {
     childProcess.kill('SIGINT')
@@ -22,6 +26,7 @@ watchers.push({
   watchOptions: {
     ignoreInitial: true,
     ignored: (filePath) => filePath.startsWith(imageDir)
+      || (templateSourceGitDir !== null && (filePath === templateSourceGitDir || filePath.startsWith(templateSourceGitDir + path.sep)))
   }
 })
 watch()
