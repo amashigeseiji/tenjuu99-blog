@@ -4,7 +4,7 @@ import config from '@tenjuu99/blog/lib/config.js'
 import { rootDir, srcDir } from '@tenjuu99/blog/lib/dir.js'
 import { unpublish } from './changeReflector.js'
 import { getPublicationStatus } from './publicationStatus.js'
-import { syncImagePublicationState } from './imagePublicationSyncer.js'
+import { syncImagePublicationState, describeSyncWarning } from './imagePublicationSyncer.js'
 import { resolvePublicationMeans } from '@tenjuu99/blog/lib/publishing/publicationMeansResolver.js'
 import { createJsonPostHandler } from './handlerFoundation.js'
 
@@ -36,9 +36,8 @@ export async function handleUnpublish({
   const result = await unpublish([target], means)
   if (result.success) {
     const synced = await syncImagePublicationState(filePath, [], { srcDir: srcDirParam, ledgerPath }, means)
-    if (synced.failed.length > 0) {
-      return { ...result, warning: `リモートから取り除けなかった画像があります: ${synced.failed.join(', ')}` }
-    }
+    const warning = describeSyncWarning(synced)
+    if (warning) return { ...result, warning }
   }
   return result
 }

@@ -13,9 +13,11 @@ import { getPublicationStatus } from './publicationStatus.js'
  * 台帳の記録は取り除く候補を挙げるところまでで、取り除く前に実際の記事を確かめる。台帳に記録が
  * 残るのはエディタの同期操作を経た参照だけなので、エディタを経ずに公開された記事の参照は台帳に
  * 載っていない。候補の画像を、リモートに在る他の記事（公開済み・更新あり）が手元の内容で参照して
- * いれば取り除かず、その記事を #公開済み参照 に書き足す（台帳が実態に追いつく）。参照している
- * 記事の公開状態を確認できないときも取り除かない（疑わしきは消さない）が、確認できていない参照は
- * 台帳に書かない。記事の走査は候補があるときだけ、1回の呼び出しにつき1回行う。
+ * いれば取り除かず、その記事を #公開済み参照 に書き足す（台帳が実態に追いつく）。公開中と確認
+ * できた記事が無く、公開状態を確認できない記事だけが参照しているときは、取り除かずに判断を保留
+ * する（疑わしきは消さない）。保留した画像については台帳を書き換えない。除去に失敗したときと同じく、
+ * 記録がそのまま残ることで次の同期でもう一度評価される（確認できていない記事は書き足さない）。
+ * 記事の走査は候補があるときだけ、1回の呼び出しにつき1回行う。
  * リモートからの除去に失敗した画像については台帳を書き換えない。参照の記録がそのまま残ることで、
  * 次の同期で同じ画像がもう一度評価され、取り除きなおせる（台帳が「取り除いた」と言いながら
  * リモートに残る、という食い違いを作らない）。
@@ -24,9 +26,10 @@ import { getPublicationStatus } from './publicationStatus.js'
  * @param {{ srcDir: string, ledgerPath: string, collectArticleReferences?: (pagesDir: string) => import('./articleReferenceCollector.js').ArticleImageReferences[] }} deps
  *   collectArticleReferences: 記事参照コレクター（既定は実物。差し替えは検証用）
  * @param {import('@tenjuu99/blog/lib/publishing/publicationMeans.js').PublicationMeans} means
- * @returns {Promise<{ removed: string[], removedMovedFrom: string[], failed: string[] }>}
+ * @returns {Promise<{ removed: string[], removedMovedFrom: string[], failed: string[], deferred: string[] }>}
  *   removed: 取り除いた画像パス / removedMovedFrom: 取り除いた #移動元パス /
- *   failed: 取り除こうとして失敗した画像パス（移動元パスを含む）
+ *   failed: 取り除こうとして失敗した画像パス（移動元パスを含む） /
+ *   deferred: 参照している記事の公開状態を確認できず、取り除くかどうかの判断を保留した画像パス
  */
 export async function syncImagePublicationState(articlePath, currentImageRefs, deps, means) {
   const { srcDir, ledgerPath, collectArticleReferences = collectArticleReferencesFromPages } = deps
@@ -65,6 +68,7 @@ export async function syncImagePublicationState(articlePath, currentImageRefs, d
   const removed = []
   const removedMovedFrom = []
   const failed = []
+  const deferred = []
   for (const imagePath of toEvaluate) {
     const before = ledger[imagePath]?.publishedReferredBy ?? []
     const withoutArticle = before.filter(a => a !== articlePath)
@@ -72,8 +76,12 @@ export async function syncImagePublicationState(articlePath, currentImageRefs, d
 
     if (after.length === 0 && !isDeclared(ledgerPath, imagePath)) {
       const others = await findOtherReferrers(imagePath)
-      if (others.published.length > 0 || others.unconfirmed) {
+      if (others.published.length > 0) {
         setPublishedReferredBy(ledgerPath, imagePath, others.published)
+        continue
+      }
+      if (others.unconfirmed) {
+        deferred.push(imagePath)
         continue
       }
       const fullPath = nodePath.join(imageDir, imagePath.slice('image/'.length))
@@ -103,5 +111,22 @@ export async function syncImagePublicationState(articlePath, currentImageRefs, d
     }
   }
 
-  return { removed, removedMovedFrom, failed }
+  return { removed, removedMovedFrom, failed, deferred }
+}
+
+/**
+ * @vocab: 画像公開同期器
+ * @test tests/editor/sync-operations.test.js
+ * 同期の結果のうち作成者に伝えるべきこと（取り除けなかった画像・判断を保留した画像）を
+ * warning の文言にする。伝えることが無ければ null を返す。
+ * @param {{ failed: string[], deferred: string[] }} synced - syncImagePublicationState の結果
+ * @returns {string|null}
+ */
+export function describeSyncWarning({ failed, deferred }) {
+  const messages = []
+  if (failed.length > 0) messages.push(`リモートから取り除けなかった画像があります: ${failed.join(', ')}`)
+  if (deferred.length > 0) {
+    messages.push(`参照している記事の公開状態を確認できなかったため、リモートに残した画像があります: ${deferred.join(', ')}`)
+  }
+  return messages.length > 0 ? messages.join(' / ') : null
 }

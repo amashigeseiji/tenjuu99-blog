@@ -101,6 +101,31 @@ describe('非公開にするは公開済みの記事をリモートから取り�
       assert.deepStrictEqual(getPublishedReferredBy(ledgerPath, 'image/post/cat.jpg'), ['post/a.md'])
     })
 
+    it('参照している記事の公開状態を確認できず判断を保留した画像は、warning として伝える（非公開そのものは成功）', async () => {
+      const { handleUnpublish } = await import('../../packages/editor/server/unpublish.js')
+      const dir = mkdtempSync(nodePath.join(tmpdir(), 'unpublish-deferred-'))
+      const srcDir = nodePath.join(dir, 'src')
+      mkdirSync(nodePath.join(srcDir, 'pages', 'post'), { recursive: true })
+      const ledgerPath = nodePath.join(srcDir, 'image-library.json')
+      writeFileSync(`${srcDir}/pages/post/a.md`, '![猫](/image/post/cat.jpg)')
+      setPublishedReferredBy(ledgerPath, 'image/post/cat.jpg', ['post/b.md'])
+      const removed = []
+      const means = {
+        remoteState: {
+          existsInRemote: async (f) => {
+            if (f.endsWith('post/a.md')) throw new Error('リモートを参照できません')
+            return true
+          },
+          diffFromRemote: async () => '',
+        },
+        remove: async (files) => { removed.push(...files); return { success: true } },
+      }
+      const result = await handleUnpublish({ filePath: 'post/b.md', srcDir, ledgerPath }, means)
+      assert.strictEqual(result.success, true)
+      assert.match(result.warning, /image\/post\/cat\.jpg/)
+      assert.deepStrictEqual(removed, [`${srcDir}/pages/post/b.md`])
+    })
+
     it('台帳パスを渡さないときは、渡された srcDir から導く', async () => {
       const { handleUnpublish } = await import('../../packages/editor/server/unpublish.js')
       const dir = mkdtempSync(nodePath.join(tmpdir(), 'unpublish-syncer-default-ledger-'))

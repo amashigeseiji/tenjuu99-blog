@@ -980,7 +980,7 @@ describe('画像公開同期器は台帳に記録のない公開中の記事が�
     assert.deepStrictEqual(getPublishedReferredBy(ledgerPath, 'image/post/cat.jpg'), [])
   })
 
-  it('参照している記事の公開状態が確認できないときは取り除かない（確認できていない参照は台帳に書かない）', async () => {
+  it('参照している記事の公開状態が確認できないときは取り除かず、判断を保留したものとして返す（台帳の記録は書き換えない）', async () => {
     const { srcDir, ledgerPath, removed, means } = setup('syncer-unrecorded-unknown-', {
       existsInRemote: async () => { throw new Error('リモートを参照できません') },
       diffFromRemote: async () => '',
@@ -988,7 +988,46 @@ describe('画像公開同期器は台帳に記録のない公開中の記事が�
     const result = await syncImagePublicationState('post/hello.md', [], { srcDir, ledgerPath }, means)
     assert.deepStrictEqual(removed, [])
     assert.deepStrictEqual(result.removed, [])
+    assert.deepStrictEqual(result.failed, [])
+    assert.deepStrictEqual(result.deferred, ['image/post/cat.jpg'])
+    assert.deepStrictEqual(
+      getPublishedReferredBy(ledgerPath, 'image/post/cat.jpg'),
+      ['post/hello.md'],
+      '確認できていない記事は書き足さず、次の同期で評価しなおせるよう元の記録を残す'
+    )
+  })
+
+  it('判断を保留した画像は、次の同期でもう一度評価する', async () => {
+    let reachable = false
+    const { srcDir, ledgerPath, removed, means } = setup('syncer-unrecorded-unknown-retry-', {
+      existsInRemote: async () => {
+        if (!reachable) throw new Error('リモートを参照できません')
+        return false
+      },
+      diffFromRemote: async () => '',
+    })
+    await syncImagePublicationState('post/hello.md', [], { srcDir, ledgerPath }, means)
+    reachable = true
+    const result = await syncImagePublicationState('post/hello.md', [], { srcDir, ledgerPath }, means)
+    assert.deepStrictEqual(removed, [`${srcDir}/image/post/cat.jpg`])
+    assert.deepStrictEqual(result.removed, ['image/post/cat.jpg'])
+    assert.deepStrictEqual(result.deferred, [])
     assert.deepStrictEqual(getPublishedReferredBy(ledgerPath, 'image/post/cat.jpg'), [])
+  })
+
+  it('公開中と確認できた記事があれば、他に確認できない記事があっても保留にはしない', async () => {
+    const { srcDir, ledgerPath, removed, means } = setup('syncer-unrecorded-mixed-', {
+      existsInRemote: async (f) => {
+        if (f.endsWith('post/other.md')) throw new Error('リモートを参照できません')
+        return true
+      },
+      diffFromRemote: async () => '',
+    })
+    fs.writeFileSync(path.join(srcDir, 'pages', 'post', 'other.md'), '![猫](/image/post/cat.jpg)')
+    const result = await syncImagePublicationState('post/hello.md', [], { srcDir, ledgerPath }, means)
+    assert.deepStrictEqual(removed, [])
+    assert.deepStrictEqual(result.deferred, [])
+    assert.deepStrictEqual(getPublishedReferredBy(ledgerPath, 'image/post/cat.jpg'), ['post/world.md'])
   })
 
   it('同期している記事自身は、手元の内容がまだ画像を参照していても他の参照として数えない', async () => {
