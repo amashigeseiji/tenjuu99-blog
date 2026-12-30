@@ -294,12 +294,13 @@
       "en": "TemplateSetFetcher",
       "context": "ssg-core",
       "domain": "solution",
-      "definition": " #テンプレートの指定 が指す #テンプレートの置き場 から #テンプレート一式 を取り寄せ、 #作成者 の持ち物の外に置く装置。コンテンツルートを開くたびに、置き場の最新の内容に置き換える。",
+      "definition": " #テンプレートの指定 が指す #テンプレートの置き場 から #テンプレート一式 を取り寄せ、 #作成者 の持ち物の外に置く装置。コンテンツルートを開くたびに、置き場の最新の内容に置き換える。置き場に届かないときは止まらず、 #テンプレートの取り寄せ状態 を #届かない理由 つきで返す。取り寄せ状態から、開くこと・ビルドすることを止めるべきかを答える。",
       "relations": [
         { "type": "references", "target": "テンプレートの指定", "note": "入力" },
         { "type": "references", "target": "テンプレートの置き場", "note": "取り寄せ元" },
         { "type": "references", "target": "テンプレート一式", "note": "取り寄せる対象" },
-        { "type": "references", "target": "置き場読み取り口", "note": "読む手段として使う" }
+        { "type": "references", "target": "置き場読み取り口", "note": "読む手段として使う" },
+        { "type": "references", "target": "テンプレートの取り寄せ状態", "note": "取り寄せの結果として返す" }
       ],
       "src": "lib/templateSetFetcher.js"
     },
@@ -308,9 +309,10 @@
       "en": "TemplateSourceReader",
       "context": "ssg-core",
       "domain": "solution",
-      "definition": " #テンプレートの置き場 の内容を読む口。読むだけで、置き場の内容を書き換えない。",
+      "definition": " #テンプレートの置き場 の内容を読む口。読むだけで、置き場の内容を書き換えない。読めなかったときは、 #届かない理由 の種類を伝える。",
       "relations": [
-        { "type": "references", "target": "テンプレートの置き場", "note": "読む対象" }
+        { "type": "references", "target": "テンプレートの置き場", "note": "読む対象" },
+        { "type": "references", "target": "届かない理由", "note": "読めなかったとき伝える" }
       ],
       "src": "lib/templateSourceReader.js"
     },
@@ -338,6 +340,36 @@
         { "type": "references", "target": "パッケージ", "note": "同じ「先に重ねて、あとから上書きされる」順序に従う" }
       ],
       "src": "lib/sourceOverlayer.js"
+    },
+    {
+      "name": "テンプレートの取り寄せ状態",
+      "en": "TemplateSetAvailability",
+      "context": "ssg-core",
+      "domain": "application",
+      "definition": "コンテンツルートを開いたとき、 #テンプレート一式 をどこまで用意できたかを表す状態。最新（置き場のいまの内容を使っている）・前のまま（置き場に届かず、前に取り寄せた一式を使っている）・なし（置き場に届かず、前に取り寄せた一式も無い）の三つ。最新以外のときは、 #届かない理由 を伴う。前のままのときはコンテンツルートを開ける。なしのときは開けない。",
+      "states": [
+        "最新",
+        "前のまま",
+        "なし"
+      ],
+      "relations": [
+        { "type": "references", "target": "テンプレート一式", "note": "用意できたかを表す対象" },
+        { "type": "references", "target": "テンプレートの置き場", "note": "届いたかどうかの相手" },
+        { "type": "references", "target": "届かない理由", "note": "最新以外のとき伴う" }
+      ],
+      "src": "lib/templateSetFetcher.js"
+    },
+    {
+      "name": "届かない理由",
+      "en": "UnreachableReason",
+      "context": "ssg-core",
+      "domain": "application",
+      "definition": " #テンプレートの置き場 に届かなかったわけを、 #作成者 に伝わる種類で表したもの。通信できない／認証情報が無い／認証情報が通らない／置き場が見つからない／その他。",
+      "relations": [
+        { "type": "references", "target": "テンプレートの置き場", "note": "届かなかった相手" },
+        { "type": "references", "target": "認証情報", "note": "理由のうち二つが関わる" }
+      ],
+      "src": "lib/templateSourceReader.js"
     },
     {
       "name": "サーバーハンドラー",
@@ -1860,6 +1892,31 @@
         { "type": "references", "target": "プレビュー描画器", "note": "描画結果の供給元" }
       ],
       "src": "packages/editor/server/preview.js"
+    },
+    {
+      "name": "テンプレート状態取得口",
+      "en": "TemplateSetAvailabilityEndpoint",
+      "context": "editor",
+      "domain": "solution",
+      "definition": "コンテンツルートを開いたときの #テンプレートの取り寄せ状態 と #届かない理由 を、エディタの画面に答える口。",
+      "relations": [
+        { "type": "references", "target": "テンプレートの取り寄せ状態", "note": "答える内容" },
+        { "type": "references", "target": "届かない理由", "note": "答える内容" }
+      ],
+      "src": "packages/editor/server/get_template_set_availability.js"
+    },
+    {
+      "name": "テンプレート状態表示",
+      "en": "TemplateSetAvailabilityNotice",
+      "context": "editor",
+      "domain": "solution",
+      "definition": " #テンプレートの取り寄せ状態 と #届かない理由 を、 #作成者 の言葉で示す装置。最新のときは何も示さない。前のままのときはエディタの画面に示す。なしのときはコンテンツルートを開けないので、開けなかったことを伝える場所に示す。",
+      "relations": [
+        { "type": "references", "target": "テンプレートの取り寄せ状態", "note": "示す対象" },
+        { "type": "references", "target": "届かない理由", "note": "示す対象" },
+        { "type": "references", "target": "テンプレート状態取得口", "note": "内容を得る先" }
+      ],
+      "src": "packages/editor/js/templateSetAvailabilityNotice.js"
     },
     {
       "name": "ネイティブアプリシェル",

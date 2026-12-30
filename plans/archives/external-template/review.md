@@ -286,3 +286,123 @@
 6. **GitHub 接続の組み立てを `publicationMeansResolver` と共有する。** 読み取り専用のトークンや公開リポジトリの無認証読み取りを扱うかどうかも決める（R7）。
 7. **名前を整理する。** `fetch` → 取り寄せを表す別名、`read` ×2 → 対象が分かる名前。`fetch` は非公開にするか、`refresh` と一本化する。
 8. **テストのフィクスチャ（`makeDir` / `writeFiles`）を共通の場所に置く。**
+
+
+---
+
+## 2026-12-31 レビュー（届かないときの扱い）
+
+対象: テンプレートの置き場に届かないときの扱い（`lib/templateSourceReader.js` / `lib/templateSetFetcher.js` / `lib/config.js` / `bin/server` / `bin/generate` / `packages/editor/server/get_template_set_availability.js` / `packages/editor/js/templateSetAvailabilityNotice.js` / `editor.js` / `editor.html` / `editor.css` と、対応するテスト）。
+根拠はコード・テスト・diff のみ。対象の単体テスト 4 ファイルは直列実行で 45 件すべて通過（受け入れテストは未実行）。
+
+### 総評
+
+誤り → 理由の種類（`unreachableReason`）→ 取り寄せ状態（`open`）→ 使う側の方針（`bin/*`）→ 画面の言葉（`noticeFor`）という一本の流れに分かれており、lib 側の中核（分類と状態決定）は名前を持ち、単体テストで個別に検査されている。ここは良い。
+
+一方で、**「届かないときにどうするか」という方針そのものが、名前もテストも持たないエントリーポイントのトップレベル文に置かれている**。`bin/generate` の停止は対象範囲のどのテストからも検査されておらず、`bin/server` の停止は「最後の出力行が理由になる」という暗黙の契約に依っている。また `lib/config.js` が「届かなくても止まらない」に変わったことで、**方針を自分で書かない使う側は黙ってテンプレートなしで進む**ようになった（安全側の既定が失われた）。
+
+### 1. 理解が容易か
+
+良い点
+
+- `lib/templateSetFetcher.js` の `TemplateSetAvailability` typedef が 3 状態（latest / previous / none）と理由の関係を一か所で説明している。`open` の JSDoc も「届かないこと以外の誤りはそのまま誤り」まで書いてあり、実装（`reason === null` なら再送出）と一致する。
+- `lib/templateSourceReader.js` の `unreachableReason` は 3 行で、`REASON_BY_CONNECTION_ERROR_KIND` の表と合わせて読めば分類の全体が分かる。
+- `fetchedVersion` を `fetchedRecord` の上に載せ直したのは、「前に取り寄せた一式として使えるか」と「版が同じか」を分けて読めるようにしている。
+- `lib/config.js` のコメントが「ここでは止まらない。その先は使う側が決める」と責務の移動を明示している。
+
+読みにくい点
+
+- **`bin/server` が `packages/editor/js/templateSetAvailabilityNotice.js`（ブラウザ向けのモジュール）を import している。** CLI が、エディタパッケージのブラウザ側 JS から文言を取ってくる依存は初見では意外で、`noticeFor` の JSDoc（「エディタの画面ではなく、開けなかったことを伝える場所に出る」）を読まないと繋がらない。`STATE_TEXT.none` はブラウザでは決して使われない文言で、ブラウザ向けファイルに置かれている理由がコードの構造からは読めない。
+- **`bin/server` が `lib/server.js` と `lib/generate.js` を動的 import に変えた理由が書かれていない。** 一方 `bin/generate` は `lib/generate.js` を静的 import のまま（＝停止の判定より前にモジュールグラフ全体が評価される）。同じ「判定してから進む」形なのに二つの書き方があり、どちらが必要でどちらが偶然かが読み取れない。
+- **`templateSetAvailability` は「いまの」状態と説明されているが、実際はプロセス起動時の一度きりのスナップショット**（`lib/config.js` のトップレベル await）。`get_template_set_availability.js` の JSDoc も「いまの」と書く。通信が回復しても開き直すまで表示は変わらない（受け入れテストのシナリオ 5 もその前提）。
+- `detail` の位置づけが揺れている。typedef では「記録用。作成者には見せない」だが、`bin/generate` はこれをそのまま `console.error` で出す。`bin/generate` の利用者が「作成者」でないのかどうかはコードからは分からない。
+- `bin/generate` の文言は `state` が `previous` でも `none` でも「届かないため、ビルドを止めました」で、前の一式が手元にあるのに止めたのかどうかが出力から区別できない。
+
+### 2. 拡張が容易か
+
+- **届かない理由を 1 種類足すとき**: `UnreachableReason` typedef → `REASON_BY_CONNECTION_ERROR_KIND` → `REASON_TEXT` → テストの `REASONS` 配列、の 4 か所。サーバー側とブラウザ側で共有する定義が無いので、足し忘れは型でも実行時でも検出されない。ただし `noticeFor` が未知の理由を `other` に落とす（テストあり）ので、足し忘れても壊れはしない。妥当な防御。
+- **新しい置き場の種類（means）を足すとき**: その置き場の誤りを `unreachableReason` の `instanceof` 分岐に足す必要がある。足し忘れると「届かない」ではなく「プログラムの誤り」として `lib/config.js` の import ごと落ちる。分類が「誤りのクラスの列挙」なので、置き場ごとに `read` / `currentVersion` / `unreachableReason` の 3 か所を揃える形になる。
+- **新しい使う側（エントリーポイント）を足すとき**: ここが最も弱い。停止の方針は `bin/server`（`none` なら止まる）と `bin/generate`（`latest` 以外なら止まる）にそれぞれ直書きで、共有の関数が無い。新しい使う側が判定を書かなければ、`none` のとき `config` はサイト固有の設定だけで組まれ、テンプレートなしのまま進む。
+- **状態を 1 つ足すとき**（例: 取り寄せ中、期限切れ）: typedef、`open`、`answer` の JSDoc、`noticeFor` の JSDoc と `STATE_TEXT`、`bin/server`、`bin/generate` の条件式。状態の文字列リテラルが 5 ファイルに散っている。
+- 画面側は `initTemplateSetAvailabilityNotice({ el, fetch })` と依存を注入する形で、差し替え・検査がしやすい。`editor.js` への差し込みは 2 行で、触る面は小さい。
+
+### 3. ロバストか
+
+壊れにくい点
+
+- `open` は届かないこと以外の誤りを飲み込まない（未知の means のテストあり）。
+- `fetchedRecord` が指定の一致を確かめるので、別の指定で取り寄せた一式を「前のまま」として使わない（テストあり）。`refresh` が記録を先に消してから入れ替える既存の順序と合わせ、入れ替え途中で止まった取り寄せ先を「前のまま」と誤認しない。
+- `initTemplateSetAvailabilityNotice` は取得失敗・非 200・`el` が無い場合のいずれも黙って何もせず、`editor.js` 側で await していなくても未処理の reject を出さない。
+- `answer` が `detail` を落とすので、プログラムの誤りの文がブラウザに出ない（テストあり）。
+
+リスク
+
+1. **`lib/config.js` を import する使う側の既定が「黙ってテンプレートなし」になった。** 以前は届かなければ import が失敗した。いまは `none` でも `Object.assign(config, siteConfig)` で進み、`none` のときは `lib/config.js` 自身は何も記録しない（`previous` のときだけ `console.log`）。`bin/server` と `bin/generate` 以外で `lib/generate.js` 等を直接使う経路（ライブラリとしての利用、テスト、将来のコマンド）は、気づかずに見た目の崩れたサイトを作る。
+2. **`bin/generate` の停止に検査が無い。** 対象の単体テストにも受け入れテストにも `bin/generate` を通る箇所が無い。条件式（`!== 'latest'`）を取り違えても、文言に `undefined` が入っても、どのテストも落ちない。公開物を作る経路で「古い・テンプレートなしのサイトを黙って作らない」という保証が、検査されないトップレベルの 4 行だけに載っている。
+3. **`bin/server` の「最後の出力行が理由になる」は暗黙の契約。** 受け入れテストは `output.trim().split('\n').pop()` で検査するが、この契約を守る仕組みはコードに無い。`console.error` の後に何か（警告、終了時のログ）が出れば崩れる。実際 `bin/dev-server` 経由では、子の終了後に親が `process exit: 1, SIGNAL: null` を出すので最後の行は理由ではなくなり、親は見張りを続けたまま残る。
+4. **`bin/dev-server` 経由では取り寄せが二重に走る。** 親が `lib/config.js` を import（`templateSourceLocation` のため）した時点で `open` が走り、子の `bin/server` でもう一度走る。届かないときは `previous` の `console.log` が二度出る。親は状態を見ないので、`none` でも子を起動しては落とす。
+5. **`console.error` 直後の `process.exit(1)`。** 出力先がパイプのとき、書き込みが非同期になる環境では最後の行が欠ける余地がある（未検証。この環境の受け入れテストは実行していない）。「最後の出力が理由になる」契約に直結するので、`process.exitCode` を設定して自然終了させるほうが安全。
+6. **分類から漏れる「届かない」がある。** 手元の置き場で `readLocal` の `fs.cpSync` が権限などで失敗した場合、`unreachableReason` は `null` を返し、`lib/config.js` の import ごとスタックトレースで落ちる。前に取り寄せた一式があっても使われない。「置き場はあるが読めない」は GitHub なら `other` になるのに、手元の置き場では誤り扱いで、対称でない。
+7. **`rateLimited` が `other` に落ちる。** `GitHubConnectionError` の元の文には「しばらく待ってからやり直してください」があるが、`REASON_TEXT.other` は「読み取れませんでした」だけで、作成者が取れる行動が消える。`api` / `remoteAdvanced` と同じ扱いで、検査されているのは 500 の場合のみ。
+8. **表示が切れる。** `.footer-left` は `white-space: nowrap` + `text-overflow: ellipsis` で、通知文は 2 文（60〜90 字程度）。フッターは `font-size: 0.75em` で右側に操作フィードバックもある。狭い画面では肝心の理由（括弧の中、後半）が省略され、`title` などで全文を読む手段も無い。受け入れテストの `toContainText` は DOM のテキストを見るので、見た目の省略は検出されない。
+9. **`open` の catch 節の中で `toTemplateSet(destination)` が投げうる。** 前に取り寄せた一式の `blog.json` が壊れていると、届かない理由ではなく JSON の構文エラーが外に出る。起こりにくいが、「届かないときは止まらない」という `open` の約束の外側。
+10. `#templateSetAvailabilityNotice` は `role="status"` だが、隣の `#operationFeedback` と違い `aria-live` を書いていない（`role="status"` の暗黙値に依存）。色 `#ffb0b0` は直書き（同ファイルでは `var(--…)` が多用されている）。軽微。
+
+### 4. 匿名の処理
+
+名前を持たず、振る舞いとして個別に検査されない処理は、量としては少ない（実装の追加行は約 150 行、うち匿名は 30 行程度）が、**この機能の方針の中心がそこにある**。
+
+| 場所 | 何をしているか | 検査 | 判断 |
+|---|---|---|---|
+| `bin/generate` トップレベルの if | 最新でなければビルドを止める | なし | **不当。** 公開物を守る方針が無名・無検査。`shouldStopBuild(availability)` のような名前つきの判定にして単体で検査できる |
+| `bin/server` トップレベルの if | `none` なら理由を出して止まる | 受け入れテストのみ | やや不当。判定と文言の組み立ては関数にできる。動的 import の理由も名前が無い |
+| `lib/config.js` の `if (templateDesignation) { … }` ブロック | `open` の結果を 2 変数に分け、`previous` のとき記録する | なし（モジュールのトップレベル副作用） | 既存の構造の延長で、やむを得ない面がある。ただし `previous` のログ文言と `none` で何も出さない非対称は、ここでしか決まっていない |
+| `open` の catch 節（`previous` / `none` の振り分け） | 前の一式の有無で状態を決める | `open` のテスト 5 件で網羅 | 正当。関数全体が一つの振る舞いで、分岐はすべて検査されている |
+| `open` 内の `e instanceof Error ? e.message : String(e)` | 誤りから文を取り出す | 間接的（`detail` の中身を検査するテストは無い） | 正当。1 行の定型 |
+| `fetchedRecord` の指定の比較（`JSON.stringify` 同士） | 同じ指定かどうか | 「別の指定なら使わない」テストで間接的に | 概ね正当。指定の読み取り器がキー順を固定しているので成立するが、その前提はここに書かれていない |
+| `get_template_set_availability.js` の `get` ハンドラー | `answer` を JSON GET に載せる | なし（テストは `answer` と `path` のみ） | 正当。基盤（`createJsonGetHandler`）に載せるだけの 1 式 |
+| `initTemplateSetAvailabilityNotice` の「聞けなければ黙る」try/catch | 失敗を握りつぶす | テストあり（3 通り） | 正当 |
+| 受け入れテストの偽 GitHub サーバー内の `lookFailure` 分岐 | 届かない状況を作る | — | 正当だが、モジュール変数で状態を切り替えるので、finally で戻し忘れると後続が巻き込まれる |
+
+### 5. 範囲内の重複
+
+| どこに | 何が | 判断 |
+|---|---|---|
+| `bin/server` と `bin/generate` | 「取り寄せ状態を見て、理由を `console.error` に出し、`process.exit(1)`」という同じ形。条件（`=== 'none'` / `!== 'latest'`）と文言の出どころ（`noticeFor` / `detail`）だけ違う | **本質的な重複。** 同じ「届かないときの方針」の二つの現れで、条件の違いは意図的だが、文言の出どころの違いは意図が読めない。方針を表にして（使う側 → 止まる状態）一か所に置ける |
+| `lib/config.js` の `console.log`（previous）／`bin/generate` の `console.error`／`noticeFor` | 同じ出来事（届かなかった）を 3 通りの文で伝える。前 2 つは `detail`、後 1 つは `REASON_TEXT` | 本質的な重複に近い。受け手（記録／作成者）で分けたように見えるが、`bin/generate` がどちら側かが曖昧 |
+| 状態の文字列 `'latest' | 'previous' | 'none'` | typedef（fetcher）、`answer` の JSDoc、`noticeFor` の JSDoc、`STATE_TEXT` のキー、`bin/*` の条件式 | 本質的な重複。サーバーとブラウザの境界をまたぐので完全な共有は難しいが、サーバー側（lib と bin と取得口）は定数を共有できる |
+| 理由の列挙 | `UnreachableReason` typedef、`REASON_BY_CONNECTION_ERROR_KIND` の値、`REASON_TEXT` のキー、テストの `REASONS` | 本質的な重複。`other` への既定の落とし込みで実害は抑えられている |
+| エンドポイントのパス `/template-set-availability` | `get_template_set_availability.js` の `path`、同ファイルの `createJsonGetHandler` の名前、`templateSetAvailabilityNotice.js` の `fetch` 先、テスト 2 か所 | 既存のエンドポイントと同じ慣習（`get_publication_status.js` も同様）。偶然ではないが、範囲内で直す対象ではない |
+| `templateSourceReader.js` の `read` と `currentVersion` | means による振り分けと「未知のテンプレートの置き場です」の throw | 前回からある重複。今回 `unreachableReason` が加わり、means ごとの知識が 3 関数に分かれた |
+| `tests/ssg-core/templateSetFetcher.test.js` の `open` のテスト群 | 各テスト末尾の `fs.rmSync(parent, { recursive: true })`、`[availability.state, availability.reason]` の取り出し | 偶然に近い定型。ただし後始末が finally / afterEach でないので、アサーションが落ちると一時ディレクトリが残る |
+| 受け入れテスト「初めて開くとき」の `spawn(process.execPath, [bin/server], { env: … })` | コンテンツルートを開く既存のヘルパーと同じ起動の組み立て（環境変数の組）をその場で書き直している | 本質的な重複。環境の組み立てが変わると片方だけ古くなる |
+
+### 6. テストについて
+
+- `unreachableReason` は理由 5 種類＋「理由なし」をすべて、実際に `read` を失敗させて得た誤りで検査している。誤りを手で組み立てていないので、分類と発生源の結びつきまで検査できている。良い。
+- `open` のテストは 3 状態、別の指定、GitHub の通信断、届かないこと以外の誤りを押さえている。`detail` の内容と、`previous` で `unauthorized` / `noCredential` になる場合は検査していない（分類と状態決定が独立なので実害は小さい）。
+- `noticeFor` のテストは文言の断片を正規表現で見る形で、文言の調整に強い。「理由ごとに別の言葉」を `Set` の大きさで見るのは簡潔。
+- 受け入れテスト「初めて開くとき」は、前のシナリオが書いた `external-template-s5.md` を読むところから始まる（`before` の取得）。単独では実行できず、シナリオの順序に依存する。
+- **`bin/generate` を通るテストが無い**（3. の 2）。
+
+### 7. リスク・ネガティブな点（重要な順）
+
+1. `bin/generate` の停止（最新でなければビルドしない）が無名・無検査。公開物を守る方針がトップレベルの 4 行だけに載っている。
+2. `lib/config.js` が止まらなくなり、方針を書かない使う側は `none` でも黙ってテンプレートなしで進む。`none` のとき `lib/config.js` は何も記録しない。
+3. 停止の方針が `bin/server` と `bin/generate` に別々に直書きされ、条件・文言の出どころ（`noticeFor` / `detail`）・import の仕方（動的 / 静的）が揃っていない。
+4. `bin/server` の「最後の出力行が理由」という契約が暗黙で、`bin/dev-server` 経由では成り立たない（親の出力が後に続き、親は残り、取り寄せも二重に走る）。`console.error` 直後の `process.exit(1)` も出力欠けの余地がある（未検証）。
+5. `bin/server`（CLI）がエディタパッケージのブラウザ向け JS（`templateSetAvailabilityNotice.js`）に依存している。`STATE_TEXT.none` はブラウザでは使われない。文言の置き場と使う場所がずれている。
+6. フッターの通知は 1 行で省略され、全文を読む手段が無い。理由は文の後半にあるので、狭い画面では理由が見えない。
+7. 分類の漏れ: 手元の置き場の読み取り失敗（権限など）は「届かない」にならず import ごと落ちる。`rateLimited` は `other` に落ちて「待ってやり直す」という手がかりが消える。
+8. 状態・理由の文字列リテラルが 4〜5 か所に散り、共有の定義が無い（`other` への既定で実害は限定的）。
+9. `templateSetAvailability` は起動時のスナップショットなのに「いまの」と説明されている。回復しても開き直すまで表示が残る。
+10. テストの細部: `open` のテストの後始末が finally でない、受け入れテストがシナリオの順序と起動手順の書き直しに依存している、`get` ハンドラーと `detail` は検査されていない。
+
+### 8. 推奨（優先順）
+
+1. 「使う側ごとに、どの状態で止まるか」を名前つきの関数（または表）として lib 側に置き、`bin/server` と `bin/generate` はそれを呼ぶだけにする。単体テストで両方の方針を固定する。
+2. `none` のとき `lib/config.js` でも記録を残す。可能なら、方針を確かめずに `templateSet` を使う経路で気づけるようにする。
+3. 作成者向けの文言（`REASON_TEXT` / `STATE_TEXT`）を、CLI とブラウザの両方から自然に参照できる場所に移すか、少なくとも `none` の文言を CLI 側に寄せる。`bin/generate` の文言も同じ出どころに揃えるかどうかを決める。
+4. `process.exit(1)` を `process.exitCode = 1` と自然終了に変えられるか検討し、`bin/dev-server` で子が `none` で落ちたときの振る舞い（親も止まるか、理由を最後に出し直すか）を決める。
+5. 通知の全文を読めるようにする（折り返す、`title` を付ける、理由を先に書く、のいずれか）。
+6. 手元の置き場の読み取り失敗と `rateLimited` の扱いを決め、`unreachableReason` のテストに足す。

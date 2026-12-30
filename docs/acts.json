@@ -170,6 +170,15 @@
       "context": "ssg-core",
       "witness": { "acceptance": ["tests/acceptance/external-template.spec.ts#US-01: 別の人が管理するテンプレートを、原稿と混ぜずに使う"] },
       "settled": { "date": "2026-12-31", "project": "external-template", "devices": ["テンプレート指定読み取り器", "テンプレート取り寄せ器", "置き場読み取り口", "設定合成器", "ソース重ね合わせ器"], "unitTests": ["tests/ssg-core/templateDesignationReader.test.js#テンプレート指定読み取り器は、サイト固有の設定からテンプレートの指定を読み取れる", "tests/ssg-core/templateSetFetcher.test.js#テンプレート取り寄せ器は、指定された置き場のテンプレート一式を、作成者の持ち物の外に取り寄せられる", "tests/ssg-core/templateSetFetcher.test.js#テンプレート取り寄せ器は、開くたびに、置き場の最新のテンプレート一式に置き換えられる", "tests/ssg-core/templateSourceReader.test.js#置き場読み取り口は、置き場の内容を書き換えずに読める", "tests/ssg-core/configComposer.test.js#設定合成器は、サイト固有の設定とテンプレート一式の設定を、一つの設定に合わせられる", "tests/ssg-core/sourceOverlayer.test.js#ソース重ね合わせ器は、取り寄せたテンプレート一式を、原稿より先に重ねられる"] }
+    },
+    {
+      "id": "act-0024",
+      "actor": "作成者",
+      "claim": "テンプレートの置き場に届かないときも、前に取り寄せたテンプレートがあれば、コンテンツルートを開いて書き続けられる",
+      "parent": "act-0023",
+      "context": "editor",
+      "witness": { "acceptance": ["tests/acceptance/external-template.spec.ts#US-01: 別の人が管理するテンプレートを、原稿と混ぜずに使う"] },
+      "settled": { "date": "2026-12-31", "project": "external-template", "devices": ["テンプレート取り寄せ器", "置き場読み取り口"], "unitTests": ["tests/ssg-core/templateSetFetcher.test.js#テンプレート取り寄せ器は、置き場に届かないとき、止まらずに、取り寄せ状態を届かない理由つきで返せる", "tests/ssg-core/templateSetFetcher.test.js#テンプレート取り寄せ器は、取り寄せ状態から、開くこと・ビルドすることを止めるべきかを答えられる", "tests/ssg-core/templateSourceReader.test.js#置き場読み取り口は、読めなかったわけを、届かない理由の種類として伝えられる"] }
     }
   ]
 }
