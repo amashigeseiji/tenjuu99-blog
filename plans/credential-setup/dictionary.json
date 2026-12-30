@@ -1,0 +1,113 @@
+{
+  "version": "1",
+  "contexts": [
+    {
+      "dir": "github-link",
+      "name": "GitHub とのつながり",
+      "description": "作成者が本人として GitHub に届く状態になること・その状態を知ることを扱う。",
+      "primary_users": "作成者",
+      "in_scope": "GitHub につなぐ行為、つながりの状態、認証情報を手元に用意すること、用意したあと届く先に届くかを確かめること",
+      "out_of_scope": "公開手段の選択とリモートの識別、テンプレートの指定、認証情報を使って届く先を読み書きすること（公開・SSGコアの側）、git 手段の認証"
+    }
+  ],
+  "entries": [
+    {
+      "name": "GitHub とのつながり",
+      "en": "GitHubLink",
+      "context": "github-link",
+      "domain": "application",
+      "definition": "#作成者 が本人として GitHub に認められていて、 #認証情報 が手元にあり通るかどうかを表す状態。つながっていない（認証情報が無い）・つながっている（認証情報が通る）・通らなくなった（認証情報はあるが通らない）の三つ。つながっていることの上で、届く先（ #リモート と #テンプレートの置き場 ）ごとに届く・届かないが決まる。 #届かない理由 の「認証情報が無い」「認証情報が通らない」は、この状態の現れにあたる。",
+      "relations": [
+        { "type": "references", "target": "認証情報", "context": "publishing", "note": "有無と通るかで状態が決まる" },
+        { "type": "references", "target": "GitHub につなぐ", "note": "状態を変える行為" },
+        { "type": "references", "target": "リモート", "context": "publishing", "note": "届く先" },
+        { "type": "references", "target": "テンプレートの置き場", "context": "ssg-core", "note": "届く先" },
+        { "type": "references", "target": "届かない理由", "context": "ssg-core", "note": "認証情報が無い・通らないはこの状態の現れ" },
+        { "type": "references", "target": "作成者", "context": "editor", "note": "つながる本人" }
+      ],
+      "states": [
+        "つながっていない",
+        "つながっている",
+        "通らなくなった"
+      ],
+      "affordances": [
+        "つなぐ"
+      ],
+      "src": null,
+      "wip": { "status": "new", "discovered": "tdd-vocab plan" }
+    },
+    {
+      "name": "GitHub につなぐ",
+      "en": "LinkToGitHub",
+      "context": "github-link",
+      "domain": "application",
+      "definition": "#作成者 がアプリの中で行う、 #認証情報 を用意する一つの行為。アプリが #接続コード を示し、作成者が GitHub の画面で本人として許可すると、認証情報が手元に置かれて #GitHub とのつながり が「つながっている」になる。届く先が二つあることを作成者は知らなくてよい。通らなくなったときも、同じ行為でやり直す。許可されなかった・時間切れのときは、つながらなかったことが分かり、同じ行為からやり直せる。",
+      "relations": [
+        { "type": "references", "target": "GitHub とのつながり", "note": "この行為が変える状態" },
+        { "type": "references", "target": "接続コード", "note": "行為の中で示される" },
+        { "type": "references", "target": "認証情報", "context": "publishing", "note": "用意するもの" },
+        { "type": "references", "target": "作成者", "context": "editor", "note": "行為の担い手" }
+      ],
+      "src": null,
+      "wip": { "status": "new", "discovered": "tdd-vocab plan" }
+    },
+    {
+      "name": "接続コード",
+      "en": "LinkCode",
+      "context": "github-link",
+      "domain": "application",
+      "definition": "#GitHub につなぐ たびにアプリが示す短い文字列。 #作成者 が GitHub の画面に入れて、どのつなぐ操作を許可するのかを示す。一度きりで、時間が経つと使えなくなる。",
+      "relations": [
+        { "type": "references", "target": "GitHub につなぐ", "note": "この行為の中で示される" },
+        { "type": "references", "target": "作成者", "context": "editor", "note": "GitHub の画面に入れる人" }
+      ],
+      "src": null,
+      "wip": { "status": "new", "discovered": "tdd-vocab plan" }
+    },
+    {
+      "name": "つなぐ画面",
+      "en": "LinkScreen",
+      "context": "github-link",
+      "domain": "ui",
+      "definition": "#作成者 が #GitHub につなぐ ための画面。 #接続コード と GitHub の画面への入口を示し、つないだ結果と、届く先ごとに届いたかどうかを示す。止まった場面からも、編集画面からも、この同じ画面に来る。",
+      "relations": [
+        { "type": "references", "target": "GitHub とのつながり", "note": "つなぐ" },
+        { "type": "references", "target": "接続コード", "note": "示す" },
+        { "type": "references", "target": "届かない理由", "context": "ssg-core", "note": "届かなかった先について示す" }
+      ],
+      "src": null,
+      "wip": { "status": "new", "discovered": "tdd-run" }
+    },
+    {
+      "name": "認証情報",
+      "en": "Credential",
+      "context": "publishing",
+      "domain": "application",
+      "definition": "#作成者 が GitHub に届くために示す本人性の証し。届く先は #リモート と #テンプレートの置き場 で、一つの認証情報が両方に使われる。 #GitHub につなぐ で用意される。git 手段では実行環境が持つものを使い、ここでいう認証情報は使わない。コンテンツルートごと・マシンごとに手元だけに置かれ、共有される設定にもリモートにも含めない。",
+      "relations": [
+        { "type": "references", "target": "公開手段", "note": "届くために使う" },
+        { "type": "references", "target": "リモート", "note": "届く先" },
+        { "type": "references", "target": "ローカル", "note": "置き場所は手元だけ" },
+        { "type": "references", "target": "テンプレートの置き場", "context": "ssg-core", "note": "届く先" },
+        { "type": "references", "target": "GitHub につなぐ", "context": "github-link", "note": "用意する行為" },
+        { "type": "references", "target": "作成者", "context": "editor", "note": "本人" }
+      ],
+      "src": "lib/publishing/credential.js",
+      "wip": { "status": "redefine", "previous_definition": "#公開手段 が #リモート へ届くために示す本人性の証し。git 手段では実行環境（credential helper）が持っていたものを、環境に頼らない手段は自身の建て付けの中で受け取って使う。獲得のフロー（認証 UI）は範囲外で、用意されているところから始まる。コンテンツルートごと・マシンごとに手元だけに置かれ、共有される設定（blog.json）にもリモートにも含めない。", "reason": "用意する行為（GitHub につなぐ）がアプリの中に入り、「用意されているところから始まる」が成り立たなくなった。テンプレートの置き場に届くためにも使われることが定義に無かった。", "impact": "docs/spec/publishing.md#認証情報 の記述。認証情報提供者・GitHub接続・届かない理由の定義は変わらない。" }
+    },
+    {
+      "name": "届かない理由",
+      "en": "UnreachableReason",
+      "context": "ssg-core",
+      "domain": "application",
+      "definition": "届く先（ #テンプレートの置き場 ・ #リモート ）に届かなかったわけを、 #作成者 に伝わる種類で表したもの。通信できない／認証情報が無い／認証情報が通らない／置き場が見つからない／その他。",
+      "relations": [
+        { "type": "references", "target": "テンプレートの置き場", "note": "届かなかった相手" },
+        { "type": "references", "target": "リモート", "context": "publishing", "note": "届かなかった相手" },
+        { "type": "references", "target": "認証情報", "context": "publishing", "note": "理由のうち二つが関わる" }
+      ],
+      "src": "lib/templateSourceReader.js",
+      "wip": { "status": "redefine", "previous_definition": "#テンプレートの置き場 に届かなかったわけを、 #作成者 に伝わる種類で表したもの。通信できない／認証情報が無い／認証情報が通らない／置き場が見つからない／その他。", "reason": "GitHub につないだあと、届く先ごと（テンプレートの置き場・リモート）の結果を同じ言葉で言うため。", "impact": "種類の集合は変わらない。テンプレートの側の既存の使い方はそのまま。" }
+    }
+  ]
+}
