@@ -1,6 +1,6 @@
 # 公開（publishing）概念の再定義 — 決定版
 
-**性格:** 「共有」と「公開」を分けるための、現在有効な定義・観察・制約・決定・未決だけを書いた文書。履歴・撤回した案・帰属は書かない（経緯は `plans/publishing-concept-history.md`）。/tdd-problem の材料であり、A〜C 節は問題の言葉で書く。D 節は設計の言葉で、problem.md には写さない。
+**性格:** 「共有」と「公開」を分けるための、現在有効な定義・観察・制約・決定・未決だけを書いた文書。履歴・撤回した案・帰属は書かない（経緯は `plans/publication-means-selection/publishing-concept-history.md`）。/tdd-problem の材料であり、A〜C 節は問題の言葉で書く。D 節は設計の言葉で、problem.md には写さない。
 
 ---
 
@@ -84,7 +84,7 @@ git の無いコンピュータからでも、アプリ経由で「公開」ま�
 
 ## E. 参照
 
-- `plans/publishing-concept-history.md` — 第1〜5回の議論の経緯（§15 にコード診断、§19 に分離の棚卸し）
+- `plans/publication-means-selection/publishing-concept-history.md` — 第1〜5回の議論の経緯（§15 にコード診断、§19 に分離の棚卸し）
 - `plans/archives/gitless-publication-means/findings.md` — F-01〜F-13
 - `docs/dictionary.json`（publishing / editor コンテキスト）、`docs/spec/publishing.md`
 - `.github/workflows/github-page.yml`・`deploy.yml.sample` — 現行の配信の実体
