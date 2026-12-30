@@ -110,6 +110,20 @@ describe('テンプレート取り寄せ器は、開くたびに、置き場の�
     fs.rmSync(parent, { recursive: true })
   })
 
+  it('取り寄せた設定が壊れているときは、入れ替えずに、前に取り寄せたテンプレート一式がそのまま残る', async () => {
+    const { parent, source, contentRoot, designation } = setup({ 'template/default.html': 'v1', 'blog.json': '{"helper":"a.js"}' })
+    const destination = defaultTemplateSetLocation(contentRoot)
+    await refresh(designation, destination, { contentRoot })
+
+    writeFiles(source, { 'template/default.html': 'v2', 'blog.json': '{"helper":' })
+    await assert.rejects(refresh(designation, destination, { contentRoot }))
+
+    assert.strictEqual(fs.readFileSync(path.join(destination, 'template/default.html'), 'utf8'), 'v1')
+    assert.strictEqual(fs.readFileSync(path.join(destination, 'blog.json'), 'utf8'), '{"helper":"a.js"}')
+    assert.ok(!fs.existsSync(`${destination}.incoming`))
+    fs.rmSync(parent, { recursive: true })
+  })
+
   describe('版のある置き場（GitHub）では、版が変わっていなければ取り直さない', () => {
     /**
      * GitHub の置き場を指定したコンテンツルートを作る。
@@ -234,6 +248,32 @@ describe('テンプレート取り寄せ器は、置き場に届かないとき�
     assert.deepStrictEqual([opened.availability.state, opened.availability.reason], ['previous', 'offline'])
     assert.strictEqual(fs.readFileSync(path.join(opened.templateSet.dir, 'template/default.html'), 'utf8'), 'v1')
     fs.rmSync(contentRoot, { recursive: true })
+  })
+
+  it('取り寄せた設定が壊れているとき、前に取り寄せた一式があれば「前のまま」で、理由は「その他」', async () => {
+    const { parent, source, contentRoot, designation } = setup({ 'template/default.html': 'v1', 'blog.json': '{"helper":"tool.js"}' })
+    const destination = defaultTemplateSetLocation(contentRoot)
+    await open(designation, destination, { contentRoot })
+
+    writeFiles(source, { 'template/default.html': 'v2', 'blog.json': '{"helper":' })
+    const opened = await open(designation, destination, { contentRoot })
+
+    assert.deepStrictEqual([opened.availability.state, opened.availability.reason], ['previous', 'other'])
+    assert.strictEqual(fs.readFileSync(path.join(opened.templateSet.dir, 'template/default.html'), 'utf8'), 'v1')
+    assert.deepStrictEqual(opened.templateSet.config, { helper: 'tool.js' })
+    fs.rmSync(parent, { recursive: true })
+  })
+
+  it('取り寄せた設定が壊れているとき、前に取り寄せた一式が無ければ「なし」で、理由は「その他」', async () => {
+    const { parent, contentRoot, designation } = setup({ 'template/default.html': 'v1', 'blog.json': '{"helper":' })
+    const destination = defaultTemplateSetLocation(contentRoot)
+
+    const opened = await open(designation, destination, { contentRoot })
+
+    assert.deepStrictEqual([opened.availability.state, opened.availability.reason], ['none', 'other'])
+    assert.strictEqual(opened.templateSet, null)
+    assert.ok(!fs.existsSync(destination))
+    fs.rmSync(parent, { recursive: true })
   })
 
   it('置き場に届かないこと以外の誤りは、そのまま誤りにする', async () => {
