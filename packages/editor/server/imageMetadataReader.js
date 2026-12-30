@@ -1,5 +1,5 @@
 import { statSync } from 'node:fs'
-import sharp from 'sharp'
+import sharp from '@tenjuu99/blog/lib/sharp.js'
 
 /**
  * @vocab: 画像メタデータ読み取り器
