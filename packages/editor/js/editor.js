@@ -22,6 +22,7 @@ import { initImageDelete } from './imageDeleteUI.js'
 import { initImageMove } from './imageMoveUI.js'
 import { initImageDeclaration } from './imageDeclarationUI.js'
 import { initInlineFileNameEdit } from './inlineFileNameEditUI.js'
+import { initTemplateSetAvailabilityNotice } from './templateSetAvailabilityNotice.js'
 
 const bootstrap = async () => {
   // ── DOM 要素の取得 ──────────────────────────────────────────────
@@ -51,6 +52,8 @@ const bootstrap = async () => {
   })
   const renderPreview = createPreviewRenderer(previewEl)
   const setFeedback = (message) => { if (feedbackEl) feedbackEl.textContent = message }
+  // テンプレートの置き場に届かなかったときだけ、その旨と理由を示す（待たない: 書き始める妨げにしない）
+  initTemplateSetAvailabilityNotice({ el: document.querySelector('#templateSetAvailabilityNotice') })
   const execute = createOperationExecutor(setFeedback)
 
   // ── 装置間の接続 ────────────────────────────────────────────────

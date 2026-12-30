@@ -615,6 +615,16 @@ form select {
   align-items: center;
   font-size: 0.75em;
 }
+.footer-left {
+  padding-left: 8px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#templateSetAvailabilityNotice {
+  color: #ffb0b0;
+}
 .footer-right {
   margin-left: auto;
   padding-right: 8px;
