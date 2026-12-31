@@ -12,7 +12,9 @@ import Foundation
 /// 次のことは古いアプリが決め打ちで知っているため、変えると過去のバージョンからの更新が壊れる。
 ///
 /// - 手順の場所: scripts/app-bundle/build-app.sh（引数なしで /bin/sh から動く）
-/// - 組み立てた配布物の場所: dist-app/tenjuu99-blog.app
+/// - 組み立てた配布物の場所: dist-app/Hangi.app
+///   （0.7.1 までは dist-app/tenjuu99-blog.app。アプリの名前を変えたときに一度だけこの約束を破ったので、
+///   0.7.1 までのアプリからは、アプリの中の操作では更新できない。手で入れ直す）
 /// - 配布物に書き込む情報の場所と形: Contents/Resources/build-info.json（BuildInfo）
 /// - リリースのタグの名前: v に続けてバージョン（ReleaseTag）。package.json のバージョンと同じにする
 public enum BundleBuildProcedure {
@@ -26,7 +28,7 @@ public enum BundleBuildProcedure {
 
   /// - Returns: 手順が組み立てた新しい配布物の場所
   public static func builtBundleURL(sourceFolder: URL) -> URL {
-    sourceFolder.appendingPathComponent("dist-app/tenjuu99-blog.app")
+    sourceFolder.appendingPathComponent("dist-app/Hangi.app")
   }
 
   /// ソースフォルダの今の中身から、新しい配布物を組み立てる。

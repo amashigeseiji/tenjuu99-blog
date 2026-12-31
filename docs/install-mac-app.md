@@ -1,6 +1,6 @@
 # Mac アプリのインストール手順（git からビルド）
 
-`tenjuu99-blog.app` を、インストール先の Mac 上で git から取得してビルドする手順です。
+`Hangi.app` を、インストール先の Mac 上で git から取得してビルドする手順です。
 コマンドはすべて「ターミナル」アプリに貼り付けて実行します。
 
 所要時間の目安は 10〜20 分です（大半はダウンロードとビルドの待ち時間）。
@@ -70,12 +70,12 @@ cd ~/tenjuu99-blog/native && swift build -c release
 cd ~/tenjuu99-blog && node scripts/app-bundle/build-local.js
 ```
 
-最後に `Assembled: .../dist-app/tenjuu99-blog.app` と表示されれば成功です。
+最後に `Assembled: .../dist-app/Hangi.app` と表示されれば成功です。
 
 ## 4. アプリケーションフォルダに置く
 
 ```bash
-cp -R ~/tenjuu99-blog/dist-app/tenjuu99-blog.app /Applications/
+cp -R ~/tenjuu99-blog/dist-app/Hangi.app /Applications/
 ```
 
 ## 5. ブログ用のフォルダを用意する
@@ -100,7 +100,7 @@ mkdir ~/my-blog && cd ~/my-blog && npm i @tenjuu99/blog && npx create-blog
 ## 6. 起動する
 
 ```bash
-open /Applications/tenjuu99-blog.app
+open /Applications/Hangi.app
 ```
 
 （Finder の「アプリケーション」からダブルクリックしても同じです）
@@ -118,7 +118,7 @@ open /Applications/tenjuu99-blog.app
 ログの置き場所を開いて、一番新しいファイルの内容を確認します。
 
 ```bash
-open ~/Library/Logs/tenjuu99-blog/
+open ~/Library/Logs/Hangi/
 ```
 
 ### 「開発元を確認できない」などの警告で開けない
@@ -143,7 +143,7 @@ open ~/Library/Logs/tenjuu99-blog/
 
 ブログ用のフォルダの中身は変わりません。開き直したあとも、同じフォルダが開きます。
 
-今のバージョンは、メニューの「tenjuu99-blog」→「tenjuu99-blog について」で確認できます。
+今のバージョンは、メニューの「Hangi」→「Hangi について」で確認できます。
 
 > 更新には、手順 2 で作った `tenjuu99-blog` フォルダ（ホームフォルダの直下）を使います。
 > このフォルダは消したり、別の場所へ動かしたりしないでください。
@@ -170,21 +170,42 @@ open ~/Library/Logs/tenjuu99-blog/
 それより前のアプリを使っている場合は、一度だけ、ターミナルで更新します。アプリを終了してから実行してください。
 
 ```bash
-cd ~/tenjuu99-blog && git pull && sh scripts/app-bundle/build-app.sh
+cd ~/tenjuu99-blog && git checkout main && git pull && sh scripts/app-bundle/build-app.sh
 ```
 
 ```bash
-rm -rf /Applications/tenjuu99-blog.app && cp -R ~/tenjuu99-blog/dist-app/tenjuu99-blog.app /Applications/
+rm -rf /Applications/Hangi.app /Applications/tenjuu99-blog.app && cp -R ~/tenjuu99-blog/dist-app/Hangi.app /Applications/
 ```
 
 次からは、アプリの中から更新できます。
+
+### 「tenjuu99-blog」という名前のアプリから更新する
+
+このアプリは、以前は「tenjuu99-blog」という名前でした（バージョン 0.7.1 まで）。
+名前が変わったため、「tenjuu99-blog」からは、アプリの中の「更新する」では更新できません。
+「更新する」を押すと、しばらくして「更新に失敗しました」と表示されます。今のバージョンは、そのまま使えます。
+
+一度だけ、ターミナルで入れ直します。アプリを終了してから実行してください。
+
+```bash
+cd ~/tenjuu99-blog && git checkout main && git pull && sh scripts/app-bundle/build-app.sh
+```
+
+```bash
+rm -rf /Applications/tenjuu99-blog.app && cp -R ~/tenjuu99-blog/dist-app/Hangi.app /Applications/
+```
+
+アプリケーションフォルダの「Hangi」を開きます。ブログ用のフォルダは、前と同じものが開きます。
+次からは、アプリの中から更新できます。
+
+> ログの場所も `~/Library/Logs/Hangi/` に変わりました。前のログは `~/Library/Logs/tenjuu99-blog/` に残ります。不要なら Finder から削除してください。
 
 ## アンインストール
 
 アプリを削除します。
 
 ```bash
-rm -rf /Applications/tenjuu99-blog.app
+rm -rf /Applications/Hangi.app
 ```
 
 ブログ用のフォルダ（`~/my-blog` など）は消えません。不要なら Finder から削除してください。

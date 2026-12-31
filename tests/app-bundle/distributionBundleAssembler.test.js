@@ -43,7 +43,7 @@ describe('配布物組み立て器は Node本体・ネイティブ依存・ソ�
       })
     )
 
-    const appOutputPath = path.join(workDir, 'output', 'tenjuu99-blog.app')
+    const appOutputPath = path.join(workDir, 'output', 'Hangi.app')
 
     await assemble({
       manifestPath,
@@ -82,7 +82,7 @@ describe('配布物組み立て器は Node本体・ネイティブ依存・ソ�
       })
     )
 
-    const appOutputPath = path.join(workDir, 'output', 'tenjuu99-blog.app')
+    const appOutputPath = path.join(workDir, 'output', 'Hangi.app')
 
     await assemble({ manifestPath, roots: { repo: repoDir }, appOutputPath })
 
@@ -143,7 +143,7 @@ async function prepareAppShell() {
       '<plist version="1.0">',
       '<dict>',
       '  <key>CFBundleName</key>',
-      '  <string>tenjuu99-blog</string>',
+      '  <string>Hangi</string>',
       '  <key>CFBundleShortVersionString</key>',
       '  <string>0.1.0</string>',
       '  <key>CFBundleVersion</key>',
@@ -160,7 +160,7 @@ async function prepareAppShell() {
   return {
     manifestPath,
     roots: { appShell: appShellDir },
-    appOutputPath: path.join(workDir, 'output', 'tenjuu99-blog.app'),
+    appOutputPath: path.join(workDir, 'output', 'Hangi.app'),
   }
 }
 
@@ -192,7 +192,7 @@ describe('配布物組み立て器は、配布物にアプリのバージョン�
     const plist = await readFile(path.join(options.appOutputPath, 'Contents/Info.plist'), 'utf8')
     assert.match(plist, /<key>CFBundleShortVersionString<\/key>\s*<string>0\.7\.0<\/string>/)
     // ほかの項目は書き換えない
-    assert.match(plist, /<key>CFBundleName<\/key>\s*<string>tenjuu99-blog<\/string>/)
+    assert.match(plist, /<key>CFBundleName<\/key>\s*<string>Hangi<\/string>/)
     assert.match(plist, /<key>CFBundleVersion<\/key>\s*<string>1<\/string>/)
   })
 

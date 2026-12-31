@@ -17,7 +17,7 @@ test.describe('US-01: エラーが起きたとき何が起きたかを知る', (
       'コア経路（異常終了の観測→起動失敗の判定→見出し・エラー内容・ログの場所の組み立て→診断ログへの残存）は ' +
       'ErrorVisibilityRootTests.swift のルート合成テストで実際に異常終了するプロセスを使って検証済み（swift run CoreTests で green）。' +
       '画面への提示（AppDelegate.showError）は手動検証: 壊れた blog.json を持つフォルダをコンテンツルートに選んで ' +
-      'dist-app/tenjuu99-blog.app を起動し、起動失敗の見出し・エラー内容・「ログを表示」ボタンが出ることを確認する。'
+      'dist-app/Hangi.app を起動し、起動失敗の見出し・エラー内容・「ログを表示」ボタンが出ることを確認する。'
     )
   })
 

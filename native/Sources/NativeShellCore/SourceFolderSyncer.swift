@@ -32,8 +32,8 @@ public enum SourceFolderSyncer {
       onOutput("ソースフォルダに手元の変更があります。退避してから進めます（git stash list で確認できます）\n")
       // 退避は記録（コミット）を作る。利用者の名前の設定が無くても進められるよう、ここで名前を与える
       _ = try git([
-        "-c", "user.name=tenjuu99-blog", "-c", "user.email=app-update@localhost",
-        "stash", "push", "--message", "tenjuu99-blog: バージョン \(version) への更新の前の変更",
+        "-c", "user.name=Hangi", "-c", "user.email=app-update@localhost",
+        "stash", "push", "--message", "Hangi: バージョン \(version) への更新の前の変更",
       ])
     }
 

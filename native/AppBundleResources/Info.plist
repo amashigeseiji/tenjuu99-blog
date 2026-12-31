@@ -7,9 +7,11 @@
   <key>CFBundleIdentifier</key>
   <string>com.amashigeseiji.tenjuu99-blog</string>
   <key>CFBundleName</key>
-  <string>tenjuu99-blog</string>
+  <string>Hangi</string>
   <key>CFBundleDisplayName</key>
-  <string>tenjuu99-blog</string>
+  <string>Hangi</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>

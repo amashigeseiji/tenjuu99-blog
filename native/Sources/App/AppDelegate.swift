@@ -177,7 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
     mainMenu.addItem(appMenuItem)
     let appMenu = NSMenu()
     let aboutItem = NSMenuItem(
-      title: "tenjuu99-blog について",
+      title: "Hangi について",
       action: #selector(showAbout(_:)),
       keyEquivalent: ""
     )
@@ -185,7 +185,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
     appMenu.addItem(aboutItem)
     appMenu.addItem(.separator())
     appMenu.addItem(
-      withTitle: "tenjuu99-blog を終了",
+      withTitle: "Hangi を終了",
       action: #selector(NSApplication.terminate(_:)),
       keyEquivalent: "q"
     )
@@ -284,7 +284,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
       backing: .buffered,
       defer: false
     )
-    window.title = "tenjuu99-blog"
+    window.title = "Hangi"
     window.center()
 
     startupLabel = NSTextField(labelWithString: "サーバーを起動しています…")
@@ -438,7 +438,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
 
   private static func diagnosticLogDirectory() -> URL {
     FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
-      .appendingPathComponent("Logs/tenjuu99-blog", isDirectory: true)
+      .appendingPathComponent("Logs/Hangi", isDirectory: true)
   }
 
   private func showEditor() {
@@ -449,7 +449,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
 
   // MARK: - アプリ更新
 
-  /// 「tenjuu99-blog について」を開き、使っているアプリのバージョンを示す（手動検証のみ）。
+  /// 「Hangi について」を開き、使っているアプリのバージョンを示す（手動検証のみ）。
   /// バンドル外で起動したとき（`swift run` など）は、配布物ではないことが分かる表記にする。
   @objc private func showAbout(_ sender: Any?) {
     NSApp.orderFrontStandardAboutPanel(options: [

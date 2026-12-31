@@ -12,7 +12,7 @@ const vendoredNodeRoot = path.dirname(path.dirname(process.execPath))
 
 const appOutputPath = process.argv[2]
   ? path.resolve(process.argv[2])
-  : path.join(repoRoot, 'dist-app', 'tenjuu99-blog.app')
+  : path.join(repoRoot, 'dist-app', 'Hangi.app')
 
 const { version: appVersion } = JSON.parse(
   await readFile(path.join(repoRoot, 'package.json'), 'utf8')
