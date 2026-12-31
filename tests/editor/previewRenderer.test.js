@@ -66,18 +66,64 @@ describe('プレビュー描画器 は 編集中の内容から描画結果を�
     assert.ok(!('srcdoc' in first.attrs))
   })
 
-  it('fresh を指定すると、新しい iframe に描画して古い iframe と入れ替わる', async () => {
+  it('fresh を指定すると、応答を待たずに新しい iframe に入れ替わり、描画結果はその iframe に書き込まれる', async () => {
+    // iframe の作りなおしも取り消し履歴を消すので、応答が届いた時点（入力が始まっているかもしれない）ではなく
+    // 呼び出した時点で済ませる
+    const previewEl = makeFakePreviewEl()
+    const pending = []
+    const fetchFn = () => new Promise((resolve) => { pending.push(resolve) })
+    const respond = (i, html) => pending[i]({ ok: true, json: async () => ({ preview: html }) })
+    const renderPreview = createPreviewRenderer(previewEl, { fetchFn })
+    const firstRender = renderPreview({})
+    respond(0, '<p>v1</p>')
+    await firstRender
+    const first = previewEl.iframe
+
+    const freshRender = renderPreview({}, { fresh: true })
+    const second = previewEl.iframe
+    assert.notStrictEqual(second, first)
+    assert.strictEqual(first.removed, true)
+    assert.strictEqual(second.attrs.sandbox, 'allow-same-origin allow-scripts')
+    assert.deepStrictEqual(second.calls, [])
+
+    respond(1, '<p>v2</p>')
+    await freshRender
+    assert.strictEqual(previewEl.iframe, second)
+    assert.strictEqual(previewEl.created.length, 2)
+    assert.deepStrictEqual(second.calls, ['open', ['write', '<p>v2</p>'], 'close'])
+  })
+
+  it('後から出した描画の応答が先に届いたら、遅れて届いた古い応答は捨てられる', async () => {
+    const previewEl = makeFakePreviewEl()
+    const pending = []
+    const fetchFn = () => new Promise((resolve) => { pending.push(resolve) })
+    const respond = (i, html) => pending[i]({ ok: true, json: async () => ({ preview: html }) })
+    const renderPreview = createPreviewRenderer(previewEl, { fetchFn })
+    // 記事を開いたときの描画（fresh）が遅れ、そのあいだに入力による描画が先に終わる
+    const freshRender = renderPreview({}, { fresh: true })
+    const iframe = previewEl.iframe
+    const typedRender = renderPreview({})
+    respond(1, '<p>typed</p>')
+    await typedRender
+    respond(0, '<p>opened</p>')
+    await freshRender
+    assert.strictEqual(previewEl.iframe, iframe)
+    assert.strictEqual(previewEl.created.length, 1)
+    assert.deepStrictEqual(iframe.calls, ['open', ['write', '<p>typed</p>'], 'close'])
+  })
+
+  it('iframe の中の文書に届かなくなっていたら（プレビュー内のリンクで外部へ移動したあとなど）、iframe を作りなおして描画する', async () => {
     const previewEl = makeFakePreviewEl()
     let n = 0
     const fetchFn = async () => ({ ok: true, json: async () => ({ preview: `<p>v${++n}</p>` }) })
     const renderPreview = createPreviewRenderer(previewEl, { fetchFn })
     await renderPreview({})
     const first = previewEl.iframe
-    await renderPreview({}, { fresh: true })
+    first.contentDocument = null
+    await renderPreview({})
     assert.notStrictEqual(previewEl.iframe, first)
     assert.strictEqual(first.removed, true)
     assert.deepStrictEqual(previewEl.iframe.calls, ['open', ['write', '<p>v2</p>'], 'close'])
-    assert.strictEqual(previewEl.iframe.attrs.sandbox, 'allow-same-origin allow-scripts')
   })
 
   it('エラー応答ではメッセージが通知され、プレビューは変更されない', async () => {
