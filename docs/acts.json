@@ -187,6 +187,30 @@
       "context": "github-link",
       "witness": { "acceptance": ["tests/acceptance/credential-setup.spec.ts#US-01: トークンを知らずに、アプリの中の操作だけで GitHub に届く状態にする"] },
       "settled": { "date": "2026-12-31", "project": "credential-setup", "devices": ["つなぐ画面", "認可フロー", "GitHub 認可クライアント", "つなぐ画面エンドポイント", "つながりチェッカー", "起動モード判定器", "スタンバイサーバー", "認証情報ストア", "つながり状態エンドポイント", "つながり通知"], "unitTests": ["tests/github-link/linkScreen.test.js#つなぐ画面は、接続コードと GitHub の画面への入口を示せる", "tests/github-link/linkScreen.test.js#つなぐ画面は、つないだ結果（つながった・許可されなかった・時間切れ）を示せる", "tests/github-link/linkScreen.test.js#つなぐ画面は、届かなかった先とその理由を示せる", "tests/github-link/linkScreenEndpoint.test.js#つなぐ画面エンドポイントは、認可フローの開始と進み具合の問い合わせに答えられる", "tests/github-link/linkScreenEndpoint.test.js#つなぐ画面エンドポイントは、コンテンツルートに結びつけて組み立てられる", "tests/github-link/authorizationFlow.test.js#認可フローは、接続コードを得られる", "tests/github-link/authorizationFlow.test.js#認可フローは、許可の結果を見届けて、認証情報を手元に置ける", "tests/github-link/gitHubAuthorizationClient.test.js#GitHub 認可クライアントは、接続コードを発行してもらえる", "tests/github-link/gitHubAuthorizationClient.test.js#GitHub 認可クライアントは、許可の結果を問い合わせられる", "tests/publishing/credentialStore.test.js#認証情報ストアは、認証情報を手元だけの置き場所に置ける", "tests/github-link/linkChecker.test.js#つながりチェッカーは、GitHub とのつながりの状態を導ける", "tests/github-link/linkChecker.test.js#つながりチェッカーは、届く先ごとに、届くかどうかを理由つきで確かめられる", "tests/github-link/startupModeResolver.test.js#起動モード判定器は、認証情報が理由で開けないとき、つなぐ画面だけを出すと決められる", "tests/github-link/standbyServer.test.js#スタンバイサーバーは、編集画面の代わりに、つなぐ画面を出せる", "tests/github-link/standbyServer.test.js#スタンバイサーバーは、つながったら、コンテンツルートを開き直せる", "tests/editor/linkStateEndpoint.test.js#つながり状態エンドポイントは、GitHub とのつながりの状態を編集画面に答えられる", "tests/editor/linkNotice.test.js#つながり通知は、つながっていない・通らなくなったとき、つなぐ画面への入口を示せる"] }
+    },
+    {
+      "id": "act-0026",
+      "actor": "作成者",
+      "claim": "リストの行で改行すると次の行に行頭記号が用意され、打ち直さずに書き進められる",
+      "context": "editor",
+      "witness": { "acceptance": ["tests/acceptance/editor-writing-assist.spec.ts#US-01: 記法を打つとテキストエリアが続きを用意する"] },
+      "settled": { "date": "2027-01-01", "project": "editor-writing-assist", "devices": ["記法応答器", "リスト継続判定器", "本文書き換え器"], "unitTests": ["tests/editor/notationResponder.test.js#記法応答器 は 改行の打鍵を受けて、続きの用意を本文に反映できる", "tests/editor/notationResponder.test.js#記法応答器 は 日本語の変換を確定する改行には応じずにいられる", "tests/editor/listContinuationResolver.test.js#リスト継続判定器 は 改行された行から、次の行に用意する行頭記号を決めることができる", "tests/editor/listContinuationResolver.test.js#リスト継続判定器 は 行頭記号だけの行での改行を、リストから抜ける書き換えと決めることができる", "tests/editor/listContinuationResolver.test.js#リスト継続判定器 は 記法でない行での改行には、何も書き足さないと決めることができる", "tests/editor/bodyTextRewriter.test.js#本文書き換え器 は 本文への書き換えを、取り消しの操作で戻せる形で適用できる"] }
+    },
+    {
+      "id": "act-0027",
+      "actor": "作成者",
+      "claim": "サイトに既にある画像を、パスを調べずに本文に入れられる",
+      "context": "editor",
+      "witness": { "acceptance": ["tests/acceptance/editor-writing-assist.spec.ts#US-02: 既にある画像を、パスを調べずに本文に入れる"] },
+      "settled": { "date": "2027-01-01", "project": "editor-writing-assist", "devices": ["補完コントローラー", "補完文脈検出器", "画像補完対象", "画像候補エンドポイント", "補完ウィンドウ", "本文書き換え器"], "unitTests": ["tests/editor/completionController.test.js#補完コントローラー は 本文の打鍵に合わせて、補完ウィンドウを出し、補完候補を絞り込み、選ばれたものを本文に入れることができる", "tests/editor/completionContextDetector.test.js#補完文脈検出器 は カーソルの手前の本文から、どの補完対象を、どの文字で絞り込んでいるかを読み取ることができる", "tests/editor/imageCompletionTarget.test.js#画像補完対象 は サイトにある画像を補完候補として挙げ、打った文字で絞り込むことができる", "tests/editor/imageCompletionTarget.test.js#画像補完対象 は 選ばれた補完候補から、本文に入れる画像の記法を組み立てることができる", "tests/editor/imageCandidatesEndpoint.test.js#画像候補エンドポイント は サイトにある画像の一覧を返すことができる", "tests/editor/completionWindow.test.js#補完ウィンドウ は カーソルの位置に補完候補を並べ、ひとつ選ばせることができる", "tests/editor/completionWindow.test.js#補完ウィンドウ は 選ばずに打ち続ける作成者の入力を妨げずにいられる", "tests/editor/bodyTextRewriter.test.js#本文書き換え器 は 本文への書き換えを、取り消しの操作で戻せる形で適用できる"] }
+    },
+    {
+      "id": "act-0028",
+      "actor": "作成者",
+      "claim": "サイト内の別の記事へのリンクを、パスを調べずに本文に張れる",
+      "context": "editor",
+      "witness": { "acceptance": ["tests/acceptance/editor-writing-assist.spec.ts#US-03: 別の記事へのリンクを、パスを調べずに本文に張る"] },
+      "settled": { "date": "2027-01-01", "project": "editor-writing-assist", "devices": ["補完コントローラー", "補完文脈検出器", "記事補完対象", "記事候補エンドポイント", "補完ウィンドウ", "本文書き換え器"], "unitTests": ["tests/editor/completionController.test.js#補完コントローラー は 本文の打鍵に合わせて、補完ウィンドウを出し、補完候補を絞り込み、選ばれたものを本文に入れることができる", "tests/editor/completionContextDetector.test.js#補完文脈検出器 は カーソルの手前の本文から、どの補完対象を、どの文字で絞り込んでいるかを読み取ることができる", "tests/editor/articleCompletionTarget.test.js#記事補完対象 は サイトにある記事を補完候補として挙げ、打った文字で絞り込むことができる", "tests/editor/articleCompletionTarget.test.js#記事補完対象 は 選ばれた補完候補から、本文に入れるリンクの記法を組み立てることができる", "tests/editor/articleCandidatesEndpoint.test.js#記事候補エンドポイント は 記事の題名とリンク先の一覧を返すことができる", "tests/editor/completionWindow.test.js#補完ウィンドウ は カーソルの位置に補完候補を並べ、ひとつ選ばせることができる", "tests/editor/completionWindow.test.js#補完ウィンドウ は 選ばずに打ち続ける作成者の入力を妨げずにいられる", "tests/editor/bodyTextRewriter.test.js#本文書き換え器 は 本文への書き換えを、取り消しの操作で戻せる形で適用できる"] }
     }
   ]
 }
