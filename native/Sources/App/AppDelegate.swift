@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     logWriter = DiagnosticLogWriter(directory: Self.diagnosticLogDirectory())
+    Self.disableAutomaticTextSubstitutions()
     setUpMainMenu()
     setUpWindow()
     // フォルダ選択ダイアログ（モーダル）を表示する前にアプリを前面化する。
@@ -37,6 +38,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
     )
 
     startServerAndWait()
+  }
+
+  /// 編集画面での入力を macOS の自動置換が書き換えないようにする。
+  /// 既定のままだと、文頭の `aaa` が `Aaa` になる（自動大文字化）、`---` がダッシュ 1 文字に
+  /// 結合される（スマートダッシュ）など、Markdown やフロントマターの記述が壊れる。
+  ///
+  /// これらはアプリの UserDefaults で決まり、未設定ならシステム設定（キーボード > 入力ソース）に従う。
+  /// WKWebView は生成時にこの値を読むため、ウィンドウを組み立てる前に呼ぶ。
+  /// 値が未設定のときだけ書くので、利用者が編集欄の右クリックメニュー「自動置換」で
+  /// 有効に戻した項目は次回起動でも保たれる。
+  private static func disableAutomaticTextSubstitutions() {
+    let keys = [
+      // AppKit（NSSpellChecker）側の設定
+      "NSAutomaticCapitalizationEnabled",
+      "NSAutomaticDashSubstitutionEnabled",
+      "NSAutomaticQuoteSubstitutionEnabled",
+      "NSAutomaticPeriodSubstitutionEnabled",
+      "NSAutomaticSpellingCorrectionEnabled",
+      "NSAutomaticTextReplacementEnabled",
+      // WebKit 側の設定（未設定なら上の AppKit 側の値に従う）
+      "WebAutomaticDashSubstitutionEnabled",
+      "WebAutomaticQuoteSubstitutionEnabled",
+      "WebAutomaticSpellingCorrectionEnabled",
+      "WebAutomaticTextReplacementEnabled",
+    ]
+    let defaults = UserDefaults.standard
+    // `swift run` などバンドル外で起動すると bundleIdentifier は nil になり、
+    // UserDefaults のアプリドメインはプロセス名になる。
+    let domainName = Bundle.main.bundleIdentifier ?? ProcessInfo.processInfo.processName
+    let saved = defaults.persistentDomain(forName: domainName) ?? [:]
+    for key in keys where saved[key] == nil {
+      defaults.set(false, forKey: key)
+    }
   }
 
   func applicationWillTerminate(_ notification: Notification) {
