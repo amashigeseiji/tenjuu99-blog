@@ -40,6 +40,7 @@ public enum AppUpdateRunner {
   /// - Parameters:
   ///   - version: 替える先のアプリのバージョン
   ///   - sourceFolder: ソースフォルダ
+  ///   - searchPath: 入っている配布物を組み立てたときの、コマンドの探し場所
   ///   - log: 経過の記録先
   ///   - onStateChange: アプリ更新の状態が変わるたびに呼ばれる
   /// - Returns: 進んだ先の状態（開き直し待ち、または失敗）
@@ -47,6 +48,7 @@ public enum AppUpdateRunner {
   public static func run(
     version: String,
     sourceFolder: URL,
+    searchPath: String? = nil,
     log: @escaping (String) -> Void,
     onStateChange: (AppUpdateState) -> Void
   ) -> AppUpdateState {
@@ -55,7 +57,9 @@ public enum AppUpdateRunner {
         try SourceFolderSyncer.sync(sourceFolder: sourceFolder, version: version, onOutput: onOutput)
       },
       build: { onOutput in
-        try BundleBuildProcedure.run(sourceFolder: sourceFolder, onOutput: onOutput)
+        try BundleBuildProcedure.run(
+          sourceFolder: sourceFolder, searchPath: searchPath, onOutput: onOutput)
+        try BundleBuildProcedure.verifyBuiltVersion(sourceFolder: sourceFolder, expected: version)
       },
       log: log,
       onStateChange: onStateChange

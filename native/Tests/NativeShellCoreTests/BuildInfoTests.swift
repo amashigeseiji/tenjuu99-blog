@@ -14,6 +14,13 @@ func testBuildInfo(_ t: TestCase) {
   let info = BuildInfo.load(from: url)
   t.expect(info?.appVersion == "0.6.0", "アプリのバージョンを読み取れる")
   t.expect(info?.sourceFolder == "/Users/someone/tenjuu99-blog", "ソースフォルダの場所を読み取れる")
+  t.expect(info?.buildPath == nil, "コマンドの探し場所が書き込まれていない配布物も読み取れる")
+
+  try? #"{"appVersion":"0.6.0","sourceFolder":"/src","buildPath":"/custom/bin:/usr/bin"}"#.write(
+    to: url, atomically: true, encoding: .utf8)
+  t.expect(
+    BuildInfo.load(from: url)?.buildPath == "/custom/bin:/usr/bin",
+    "組み立てたときのコマンドの探し場所を読み取れる")
 
   t.expect(
     BuildInfo.load(from: dir.appendingPathComponent("missing.json")) == nil,

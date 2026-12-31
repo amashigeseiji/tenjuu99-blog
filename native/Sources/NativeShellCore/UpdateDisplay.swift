@@ -1,18 +1,5 @@
 import Foundation
 
-/// @vocab アプリ更新
-/// アプリ更新の状態。
-public enum AppUpdateState: Equatable {
-  /// まだ始めていない
-  case notStarted
-  /// 更新中
-  case updating
-  /// 開き直し待ち
-  case awaitingRelaunch
-  /// 失敗
-  case failed
-}
-
 /// 更新通知バーが受ける操作
 public enum UpdateAction: Equatable {
   /// アプリ更新を始める（失敗のあとのやり直しを含む）

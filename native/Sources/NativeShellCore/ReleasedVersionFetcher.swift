@@ -22,15 +22,20 @@ public enum ReleasedVersionFetcher {
       result.succeeded
     else { return .unknown }
 
+    return .known(tagNames(inListing: result.output))
+  }
+
+  /// 取得元のタグの一覧（1 行に「識別子 refs/tags/名前」）から、タグの名前を重なりなく取り出す
+  static func tagNames(inListing listing: String) -> [String] {
     let prefix = "refs/tags/"
     var names: [String] = []
-    for line in result.output.split(separator: "\n") {
+    for line in listing.split(separator: "\n") {
       guard let range = line.range(of: prefix) else { continue }
       var name = String(line[range.upperBound...])
       // 注釈つきタグは、タグ自身と指す先（^{}）の 2 行で現れる
       if name.hasSuffix("^{}") { name.removeLast(3) }
       if !names.contains(name) { names.append(name) }
     }
-    return .known(names)
+    return names
   }
 }

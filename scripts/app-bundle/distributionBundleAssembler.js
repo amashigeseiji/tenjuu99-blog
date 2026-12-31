@@ -35,6 +35,9 @@ export async function assemble({ manifestPath, roots, appOutputPath, buildInfo }
  * @typedef {Object} BuildInfo
  * @property {string} appVersion - この配布物のアプリのバージョン（例: 0.7.0）
  * @property {string} sourceFolder - この配布物を組み立てたソースフォルダの場所（絶対パス）
+ * @property {string} [buildPath] - この配布物を組み立てたときの、コマンドの探し場所（PATH）。
+ *   アプリから起動したプロセスはターミナルで使えるコマンドの場所を知らないため、
+ *   アプリ更新で組み立て直すときにこれを使う
  */
 
 /**
@@ -45,12 +48,12 @@ export async function assemble({ manifestPath, roots, appOutputPath, buildInfo }
  * @param {string} appOutputPath
  * @returns {Promise<void>}
  */
-async function writeBuildInfo({ appVersion, sourceFolder }, appOutputPath) {
+async function writeBuildInfo({ appVersion, sourceFolder, buildPath }, appOutputPath) {
   const resourcesPath = path.join(appOutputPath, 'Contents', 'Resources')
   await mkdir(resourcesPath, { recursive: true })
   await writeFile(
     path.join(resourcesPath, 'build-info.json'),
-    JSON.stringify({ appVersion, sourceFolder }, null, 2) + '\n'
+    JSON.stringify({ appVersion, sourceFolder, buildPath }, null, 2) + '\n'
   )
 
   const plistPath = path.join(appOutputPath, 'Contents', 'Info.plist')

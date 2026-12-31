@@ -59,6 +59,23 @@ func testBundleReplacerRestore(_ t: TestCase) {
   }
   t.expect(failed, "新しい配布物が無ければ失敗として知らせる")
   t.expect(marker(of: installed) == "old", "元の配布物が元の場所に残る")
+
+  // 新しい配布物の写しを取る途中で失敗しても、入っている配布物には手を付けていない
+  let unreadable = root.appendingPathComponent("source/dist-app/tenjuu99-blog.app")
+  makeBundle(at: unreadable, marker: "new")
+  let locked = unreadable.appendingPathComponent("Contents/Resources/locked")
+  try? FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+  try? "secret".write(to: locked.appendingPathComponent("file.txt"), atomically: true, encoding: .utf8)
+  try? FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+  defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+  var copyFailed = false
+  do {
+    try BundleReplacer.replace(installed: installed, with: unreadable)
+  } catch {
+    copyFailed = true
+  }
+  t.expect(copyFailed, "写しを取れなければ失敗として知らせる")
+  t.expect(marker(of: installed) == "old", "写しを取る途中で失敗しても、元の配布物が元の場所に残る")
   let siblings = (try? FileManager.default.contentsOfDirectory(
     atPath: installed.deletingLastPathComponent().path)) ?? []
   t.expect(siblings == ["tenjuu99-blog.app"], "失敗したときも一時的なものを残さない（実際: \(siblings)）")

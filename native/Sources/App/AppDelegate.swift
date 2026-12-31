@@ -18,6 +18,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
   /// エラー表示の detail に使う直近のサーバー出力（全文は診断ログにある）
   private var recentServerOutput = ""
 
+  /// 更新通知バーと、その下の表示（起動待ち表示・編集画面・エラー表示）の置き場
+  private var updateBar: NSStackView!
+  private var updateBarHeight: NSLayoutConstraint!
+  private var contentContainer: NSView!
+  /// 今のコンテンツルート。アプリ更新の入れ替えに失敗したとき、サーバーを起動し直すのに使う
+  private var currentContentRootURL: URL?
+  /// 配布物に書き込まれたアプリのバージョンとソースフォルダの場所。`swift run` などバンドル外では nil
+  private var buildInfo: BuildInfo?
+  /// 使っているバージョンより新しいバージョン。無い・分からないときは nil
+  private var newVersion: String?
+  private var updateState: AppUpdateState = .notStarted
+  private var updateLogWriter: DiagnosticLogWriter?
+  /// アプリ更新の経過は複数のスレッドから届くため、記録は 1 本の列に並べる
+  private let updateLogQueue = DispatchQueue(label: "tenjuu99-blog.app-update-log")
+
   func applicationDidFinishLaunching(_ notification: Notification) {
     logWriter = DiagnosticLogWriter(directory: Self.diagnosticLogDirectory())
     Self.disableAutomaticTextSubstitutions()
@@ -27,10 +42,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
     // `swift run`/`open` はターミナルから起動するため、先に活性化しないとダイアログが裏に隠れる。
     NSApp.activate(ignoringOtherApps: true)
 
-    guard let contentRootURL = resolveContentRootOrTerminate() else { return }
-
     // scripts/app-bundle/manifest.json の dest と対応する配置契約（BundleLayoutResolver参照）
     let layout = BundleLayoutResolver.resolve(bundleURL: Bundle.main.bundleURL)
+    buildInfo = BuildInfo.load(from: layout.buildInfoURL)
+
+    guard let contentRootURL = resolveContentRootOrTerminate() else { return }
+    currentContentRootURL = contentRootURL
+
     serverLifecycle = ServerLifecycleBinding(
       executableURL: layout.nodeExecutableURL,
       arguments: serverArguments(layout: layout),
@@ -38,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
     )
 
     startServerAndWait()
+    checkForNewVersion()
   }
 
   /// 編集画面での入力を macOS の自動置換が書き換えないようにする。
@@ -157,6 +176,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
     let appMenuItem = NSMenuItem()
     mainMenu.addItem(appMenuItem)
     let appMenu = NSMenu()
+    let aboutItem = NSMenuItem(
+      title: "tenjuu99-blog について",
+      action: #selector(showAbout(_:)),
+      keyEquivalent: ""
+    )
+    aboutItem.target = self
+    appMenu.addItem(aboutItem)
+    appMenu.addItem(.separator())
     appMenu.addItem(
       withTitle: "tenjuu99-blog を終了",
       action: #selector(NSApplication.terminate(_:)),
@@ -225,6 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
       alert.runModal()
     case .switched(let url):
       UserDefaults.standard.set(url.path, forKey: Self.contentRootDefaultsKey)
+      currentContentRootURL = url
       switchProject(to: url)
     }
   }
@@ -244,7 +272,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
     )
 
     startupLabel.stringValue = "サーバーを起動しています…"
-    window.contentView = startupLabel
+    setContent(startupLabel)
     startServerAndWait()
   }
 
@@ -270,8 +298,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
     // uiDelegate が無いと編集画面の <input type="file"> が無反応になる（ファイル選択要求の受け口）
     webView.uiDelegate = self
 
-    window.contentView = startupLabel
+    window.contentView = makeRootView(frame: contentRect)
+    setContent(startupLabel)
     window.makeKeyAndOrderFront(nil)
+  }
+
+  /// ウィンドウの中身の土台を組み立てる。上の端に更新通知バー、その下に表示の置き場を並べる。
+  /// 更新通知バーは出すものが無いあいだ高さ 0 で隠れ、表示の置き場がウィンドウ全体を占める。
+  private func makeRootView(frame: NSRect) -> NSView {
+    let root = NSView(frame: frame)
+
+    updateBar = NSStackView()
+    updateBar.orientation = .horizontal
+    updateBar.alignment = .centerY
+    updateBar.spacing = 12
+    updateBar.edgeInsets = NSEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
+    updateBar.wantsLayer = true
+    updateBar.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.15).cgColor
+    updateBar.isHidden = true
+    updateBar.translatesAutoresizingMaskIntoConstraints = false
+
+    contentContainer = NSView()
+    contentContainer.translatesAutoresizingMaskIntoConstraints = false
+
+    root.addSubview(updateBar)
+    root.addSubview(contentContainer)
+    updateBarHeight = updateBar.heightAnchor.constraint(equalToConstant: 0)
+    NSLayoutConstraint.activate([
+      updateBar.topAnchor.constraint(equalTo: root.topAnchor),
+      updateBar.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+      updateBar.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+      updateBarHeight,
+      contentContainer.topAnchor.constraint(equalTo: updateBar.bottomAnchor),
+      contentContainer.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+      contentContainer.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+      contentContainer.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+    ])
+    return root
+  }
+
+  /// 表示の置き場の中身（起動待ち表示・編集画面・エラー表示）を入れ替える。更新通知バーはそのまま残る。
+  private func setContent(_ view: NSView) {
+    contentContainer.subviews.forEach { $0.removeFromSuperview() }
+    view.translatesAutoresizingMaskIntoConstraints = true
+    view.frame = contentContainer.bounds
+    view.autoresizingMask = [.width, .height]
+    contentContainer.addSubview(view)
   }
 
   private func startServerAndWait() {
@@ -356,7 +428,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
     stack.alignment = .centerX
     stack.spacing = 16
     stack.edgeInsets = NSEdgeInsets(top: 40, left: 40, bottom: 40, right: 40)
-    window.contentView = stack
+    setContent(stack)
   }
 
   @objc private func revealDiagnosticLog(_ sender: Any?) {
@@ -371,8 +443,168 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
 
   private func showEditor() {
     displayState = .editor
-    window.contentView = webView
+    setContent(webView)
     webView.load(URLRequest(url: URL(string: "http://127.0.0.1:\(Self.serverPort)/editor.html")!))
+  }
+
+  // MARK: - アプリ更新
+
+  /// 「tenjuu99-blog について」を開き、使っているアプリのバージョンを示す（手動検証のみ）。
+  /// バンドル外で起動したとき（`swift run` など）は、配布物ではないことが分かる表記にする。
+  @objc private func showAbout(_ sender: Any?) {
+    NSApp.orderFrontStandardAboutPanel(options: [
+      .applicationVersion: buildInfo?.appVersion ?? "開発中（配布物ではありません）",
+      .version: "",
+    ])
+    NSApp.activate(ignoringOtherApps: true)
+  }
+
+  /// 新しいバージョンが出ているかを調べ、出ていれば更新通知バーで知らせる（手動検証のみ）。
+  /// 調べるのは裏で行い、起動を待たせない。つながらない・分からないときは何も出さない
+  /// （判定は ReleasedVersionFetcher と UpdateResolver がテスト済み）。
+  private func checkForNewVersion() {
+    guard let buildInfo else { return }
+    DispatchQueue.global(qos: .utility).async { [weak self] in
+      let released = ReleasedVersionFetcher.fetch(
+        sourceFolder: URL(fileURLWithPath: buildInfo.sourceFolder))
+      let newVersion = UpdateResolver.resolve(current: buildInfo.appVersion, released: released)
+      DispatchQueue.main.async {
+        self?.newVersion = newVersion
+        self?.refreshUpdateBar()
+      }
+    }
+  }
+
+  /// @vocab 更新通知バー
+  /// 新しいバージョンの知らせとアプリ更新の状態を、更新通知バーに示す（手動検証のみ）。
+  /// 出す文言と受ける操作は、テスト済みの UpdateDisplay が決める。
+  private func refreshUpdateBar() {
+    updateBar.arrangedSubviews.forEach { $0.removeFromSuperview() }
+    guard let content = UpdateDisplay.compose(newVersion: newVersion, state: updateState) else {
+      updateBar.isHidden = true
+      updateBarHeight.constant = 0
+      return
+    }
+
+    let label = NSTextField(labelWithString: content.message)
+    label.lineBreakMode = .byTruncatingTail
+    label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    updateBar.addArrangedSubview(label)
+    if updateState == .updating {
+      let spinner = NSProgressIndicator()
+      spinner.style = .spinning
+      spinner.controlSize = .small
+      spinner.startAnimation(nil)
+      updateBar.addArrangedSubview(spinner)
+    }
+    // 文言を左に、操作を右に寄せる
+    let spacer = NSView()
+    spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+    updateBar.addArrangedSubview(spacer)
+    for action in content.actions {
+      let button = NSButton(title: action.title, target: self, action: nil)
+      button.bezelStyle = .rounded
+      switch action.action {
+      case .startUpdate: button.action = #selector(startAppUpdate(_:))
+      case .relaunch: button.action = #selector(relaunchWithNewBundle(_:))
+      case .revealLog: button.action = #selector(revealUpdateLog(_:))
+      }
+      updateBar.addArrangedSubview(button)
+    }
+
+    updateBarHeight.constant = 40
+    updateBar.isHidden = false
+  }
+
+  /// アプリ更新を始める（手動検証のみ）。組み立ては裏で進み、編集は続けられる。
+  /// 入っている配布物には触れない（進め方は AppUpdateRunner がテスト済み）。
+  @objc private func startAppUpdate(_ sender: Any?) {
+    guard let buildInfo, let newVersion, updateState != .updating else { return }
+
+    let writer = DiagnosticLogWriter(directory: Self.diagnosticLogDirectory(), kind: .appUpdate)
+    // ログ開始に失敗しても更新は続ける（記録なしで進む）
+    try? writer.startSession()
+    updateLogWriter = writer
+    // 進行器からの知らせは遅れて届く。そのあいだに二度目が始まらないよう、ここで更新中にしておく
+    updateState = .updating
+    refreshUpdateBar()
+    let logQueue = updateLogQueue
+    let sourceFolder = URL(fileURLWithPath: buildInfo.sourceFolder)
+
+    DispatchQueue.global(qos: .utility).async { [weak self] in
+      AppUpdateRunner.run(
+        version: newVersion,
+        sourceFolder: sourceFolder,
+        searchPath: buildInfo.buildPath,
+        log: { text in logQueue.async { writer.append(text) } },
+        onStateChange: { state in
+          DispatchQueue.main.async {
+            self?.updateState = state
+            self?.refreshUpdateBar()
+          }
+        }
+      )
+    }
+  }
+
+  /// 入っている配布物を新しい配布物に入れ替え、アプリを開き直す（手動検証のみ）。
+  /// 入れ替えに失敗したときは、元の配布物が元の場所に戻る（BundleReplacer がテスト済み）ので、
+  /// サーバーを起動し直して、それまでのバージョンのまま使い続けられるようにする。
+  @objc private func relaunchWithNewBundle(_ sender: Any?) {
+    guard let buildInfo, updateState == .awaitingRelaunch else { return }
+    let installedURL = Bundle.main.bundleURL
+    let builtURL = BundleBuildProcedure.builtBundleURL(
+      sourceFolder: URL(fileURLWithPath: buildInfo.sourceFolder))
+
+    // 入れ替えの最中に、サーバーが古い配布物の中身を読みに行かないよう、先に止める
+    stopServer()
+    startupLabel.stringValue = "新しいバージョンに入れ替えています…"
+    setContent(startupLabel)
+    // 入れ替えのあいだ、開き直す操作をもう一度受けないよう、更新中の表示に戻す
+    updateState = .updating
+    refreshUpdateBar()
+
+    // 配布物の写しには数秒かかるため、画面を止めないよう裏で行う
+    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+      let result = Result { try BundleReplacer.replace(installed: installedURL, with: builtURL) }
+      DispatchQueue.main.async {
+        switch result {
+        case .success:
+          self?.relaunch(at: installedURL)
+        case .failure(let error):
+          self?.recoverFromReplaceFailure(error)
+        }
+      }
+    }
+  }
+
+  /// 入れ替えに失敗したあと、それまでのバージョンのまま使い続けられるようにする（手動検証のみ）。
+  private func recoverFromReplaceFailure(_ error: Error) {
+    let writer = updateLogWriter
+    updateLogQueue.async { writer?.append("配布物を入れ替えられませんでした: \(error)\n") }
+    updateState = .failed
+    refreshUpdateBar()
+    if let currentContentRootURL {
+      switchProject(to: currentContentRootURL)
+    }
+  }
+
+  /// このアプリを終了し、同じ場所の新しい配布物を開く（手動検証のみ）。
+  private func relaunch(at installedURL: URL) {
+    // このアプリが終わるのを待ってから、同じ場所の新しい配布物を開く
+    let relauncher = Process()
+    relauncher.executableURL = URL(fileURLWithPath: "/bin/sh")
+    relauncher.arguments = [
+      "-c", "while kill -0 \"$0\" 2>/dev/null; do sleep 0.2; done; open \"$1\"",
+      String(ProcessInfo.processInfo.processIdentifier), installedURL.path,
+    ]
+    try? relauncher.run()
+    NSApp.terminate(nil)
+  }
+
+  @objc private func revealUpdateLog(_ sender: Any?) {
+    guard let url = updateLogWriter?.currentLogURL else { return }
+    NSWorkspace.shared.activateFileViewerSelecting([url])
   }
 
   /// @vocab アプリウィンドウ

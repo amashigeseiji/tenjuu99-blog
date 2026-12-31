@@ -167,7 +167,7 @@ async function prepareAppShell() {
 /**
  * 配布物に書き込まれた情報を読む
  * @param {string} appOutputPath
- * @returns {Promise<{appVersion: string, sourceFolder: string}>}
+ * @returns {Promise<{appVersion: string, sourceFolder: string, buildPath?: string}>}
  */
 async function readBuildInfo(appOutputPath) {
   return JSON.parse(
@@ -220,5 +220,18 @@ describe('配布物組み立て器は、配布物にソースフォルダの場�
       (await readBuildInfo(options.appOutputPath)).sourceFolder,
       '/Users/someone/tenjuu99-blog'
     )
+  })
+})
+
+describe('配布物組み立て器は、配布物に組み立てたときのコマンドの探し場所を書き込める', () => {
+  test('組み立てた配布物から、コマンドの探し場所を読み取れる', async () => {
+    const options = await prepareAppShell()
+
+    await assemble({
+      ...options,
+      buildInfo: { appVersion: '0.7.0', sourceFolder: '/src', buildPath: '/custom/bin:/usr/bin' },
+    })
+
+    assert.equal((await readBuildInfo(options.appOutputPath)).buildPath, '/custom/bin:/usr/bin')
   })
 })

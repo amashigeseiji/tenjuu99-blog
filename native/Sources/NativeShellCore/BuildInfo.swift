@@ -10,10 +10,15 @@ public struct BuildInfo: Equatable, Decodable {
   public let appVersion: String
   /// この配布物を組み立てたソースフォルダの場所
   public let sourceFolder: String
+  /// この配布物を組み立てたときの、コマンドの探し場所（PATH）。
+  /// アプリから起動したプロセスはターミナルで使えるコマンドの場所を知らないため、
+  /// アプリ更新で組み立て直すときにこれを使う。書き込まれていない配布物では nil
+  public let buildPath: String?
 
-  public init(appVersion: String, sourceFolder: String) {
+  public init(appVersion: String, sourceFolder: String, buildPath: String? = nil) {
     self.appVersion = appVersion
     self.sourceFolder = sourceFolder
+    self.buildPath = buildPath
   }
 
   /// - Parameter url: 配布物の中の、情報が書き込まれた場所（BundleLayout.buildInfoURL）

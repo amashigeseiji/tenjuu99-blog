@@ -9,6 +9,11 @@
 #   sh scripts/app-bundle/build-app.sh
 #
 # 入っている配布物（/Applications など）には触れない。
+#
+# バージョンをまたぐ約束: アプリ更新では、入っている古いアプリがこの手順を動かす。
+# この手順の場所（scripts/app-bundle/build-app.sh）、引数なしで /bin/sh から動くこと、
+# 配布物のできる場所（dist-app/tenjuu99-blog.app）を変えると、過去のバージョンからの更新が壊れる。
+# 詳しくは native/Sources/NativeShellCore/BundleBuildProcedure.swift を参照。
 set -e
 
 cd "$(dirname "$0")/../.."

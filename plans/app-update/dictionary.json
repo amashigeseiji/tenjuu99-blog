@@ -63,7 +63,7 @@
         { "type": "references", "target": "アプリ更新", "note": "始める・開き直す（状態: 更新中／開き直し待ち／失敗 に応じて示す内容と受ける操作が変わる）" },
         { "type": "references", "target": "アプリウィンドウ", "context": "native-shell", "note": "置かれる場所" }
       ],
-      "src": null,
+      "src": "native/Sources/App/AppDelegate.swift",
       "wip": { "status": "new", "discovered": "tdd-run" }
     },
     {
@@ -139,7 +139,7 @@
       "en": "SourceFolderSyncer",
       "context": "app-bundle",
       "domain": "solution",
-      "definition": "#ソースフォルダ を、指定した #アプリのバージョン の中身に合わせる装置。フォルダに手元の変更が残っていても、指定したバージョンの中身に揃える。",
+      "definition": "#ソースフォルダ を、指定した #アプリのバージョン の中身に合わせる装置。フォルダに手元の変更が残っていたら、消さずに退避してから、指定したバージョンの中身に揃える。",
       "relations": [
         { "type": "references", "target": "ソースフォルダ", "note": "書き換える" },
         { "type": "belongs_to", "target": "アプリ更新進行器", "note": "使われる" }

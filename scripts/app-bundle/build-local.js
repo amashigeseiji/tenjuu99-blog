@@ -28,7 +28,8 @@ await assemble({
   },
   appOutputPath,
   // このリポジトリ自身が、組み立てた配布物のソースフォルダになる
-  buildInfo: { appVersion, sourceFolder: repoRoot },
+  // コマンドの探し場所は、アプリ更新で組み立て直すときに引き継がれる
+  buildInfo: { appVersion, sourceFolder: repoRoot, buildPath: process.env.PATH },
 })
 
 console.log(`Assembled: ${appOutputPath}`)

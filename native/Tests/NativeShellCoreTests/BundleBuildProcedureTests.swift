@@ -26,6 +26,55 @@ func testBundleBuildProcedure(_ t: TestCase) {
       atPath: BundleBuildProcedure.builtBundleURL(sourceFolder: sourceFolder).path),
     "手順はソースフォルダの中で動き、組み立てた配布物の場所が分かる")
 
+  // 組み立てたときのコマンドの探し場所を渡すと、手順はそこからコマンドを探せる
+  // （アプリから起動したプロセスは、ターミナルで使えるコマンドの場所を知らない）
+  try? "echo \"PATH=$PATH\"\n".write(to: script, atomically: true, encoding: .utf8)
+  var pathOutput = ""
+  do {
+    try BundleBuildProcedure.run(
+      sourceFolder: sourceFolder, searchPath: "/custom/build/bin:/usr/bin:/bin",
+      onOutput: { pathOutput += $0 })
+  } catch {
+    t.expect(false, "探し場所を渡したときに手順が失敗した: \(error)")
+  }
+  t.expect(
+    pathOutput.contains("/custom/build/bin"),
+    "渡した探し場所が手順に届く（実際: \(pathOutput)）")
+
+  // 手順が終わらないときは、時間切れで失敗として知らせる（「更新中」のまま止まらない）
+  try? "sleep 20\n".write(to: script, atomically: true, encoding: .utf8)
+  let startedAt = Date()
+  var timedOut = false
+  do {
+    try BundleBuildProcedure.run(sourceFolder: sourceFolder, timeout: 0.5, onOutput: { _ in })
+  } catch {
+    timedOut = true
+  }
+  t.expect(timedOut, "時間切れは失敗として知らせる")
+  t.expect(Date().timeIntervalSince(startedAt) < 10, "時間切れのあと、手順が終わるのを待ち続けない")
+
+  // 組み立てた配布物のバージョンが、替える先のバージョンと同じかを確かめられる
+  // （リリースのタグと、組み立てに使われるバージョンの表記がずれていると、更新後も知らせが出続ける）
+  let resources = BundleBuildProcedure.builtBundleURL(sourceFolder: sourceFolder)
+    .appendingPathComponent("Contents/Resources")
+  try? FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+  try? #"{"appVersion":"0.7.0","sourceFolder":"/src"}"#.write(
+    to: resources.appendingPathComponent("build-info.json"), atomically: true, encoding: .utf8)
+  var verified = true
+  do {
+    try BundleBuildProcedure.verifyBuiltVersion(sourceFolder: sourceFolder, expected: "0.7.0")
+  } catch {
+    verified = false
+  }
+  t.expect(verified, "同じバージョンなら通る")
+  var mismatched = false
+  do {
+    try BundleBuildProcedure.verifyBuiltVersion(sourceFolder: sourceFolder, expected: "0.8.0")
+  } catch {
+    mismatched = true
+  }
+  t.expect(mismatched, "違うバージョンの配布物ができていたら、失敗として知らせる")
+
   try? "echo broken >&2; exit 1\n".write(to: script, atomically: true, encoding: .utf8)
   var failed = false
   do {

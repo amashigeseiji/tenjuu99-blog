@@ -16,8 +16,22 @@ struct CommandResult {
 /// 外部コマンドを最後まで実行し、出力と終了コードを受け取る内部の道具。
 /// アプリ更新の装置（取得器・同期器・ビルド手順）が共通で使う。
 enum CommandRunner {
+  /// 読み取り用のスレッドと呼び出し元の両方から触るため、鍵をかけて読み書きする
   private final class OutputBuffer {
-    var text = ""
+    private let lock = NSLock()
+    private var text = ""
+
+    func append(_ addition: String) {
+      lock.lock()
+      text += addition
+      lock.unlock()
+    }
+
+    func snapshot() -> String {
+      lock.lock()
+      defer { lock.unlock() }
+      return text
+    }
   }
 
   /// - Parameters:
@@ -58,14 +72,19 @@ enum CommandRunner {
     let reading = DispatchSemaphore(value: 0)
     let handle = pipe.fileHandleForReading
     Thread.detachNewThread {
+      // 出力は文字の途中で区切れて届くことがある。未完成の文字は次の分と合わせて読む
+      var decoder = UTF8StreamDecoder()
+      func deliver(_ text: String) {
+        guard !text.isEmpty else { return }
+        buffer.append(text)
+        onOutput?(text)
+      }
       while true {
         let data = handle.availableData
         if data.isEmpty { break }
-        if let text = String(data: data, encoding: .utf8) {
-          buffer.text += text
-          onOutput?(text)
-        }
+        deliver(decoder.decode(data))
       }
+      deliver(decoder.finish())
       reading.signal()
     }
 
@@ -83,7 +102,7 @@ enum CommandRunner {
     _ = reading.wait(timeout: .now() + 2)
 
     return CommandResult(
-      exitCode: process.terminationStatus, output: buffer.text, timedOut: timedOut)
+      exitCode: process.terminationStatus, output: buffer.snapshot(), timedOut: timedOut)
   }
 
   /// ソースフォルダの取得・同期に使うコマンドを実行する。

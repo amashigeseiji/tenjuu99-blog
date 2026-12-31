@@ -3,7 +3,7 @@ import Foundation
 /// アプリ更新のテストで使う、リリースのタグつきの取得元と、そこから取得したソースフォルダ。
 struct ReleaseFixture {
   let root: URL
-  /// 取得元（タグ v0.1.0・v0.2.0・nightly を持つ）
+  /// 取得元（タグ v0.1.0・v0.2.0・nightly を持つ。v0.2.0 は注釈つきのタグ）
   let origin: URL
   /// 取得元から取得し、v0.1.0 の中身にしてあるソースフォルダ
   let sourceFolder: URL
@@ -46,7 +46,7 @@ func makeReleaseFixture() -> ReleaseFixture? {
   let prepared =
     runShell("git init -q -b main", in: origin)
     && runShell("echo 0.1.0 > version.txt && git add . && \(git) commit -q -m v0.1.0 && \(git) tag v0.1.0", in: origin)
-    && runShell("echo 0.2.0 > version.txt && \(git) commit -q -am v0.2.0 && \(git) tag v0.2.0 && \(git) tag nightly", in: origin)
+    && runShell("echo 0.2.0 > version.txt && \(git) commit -q -am v0.2.0 && \(git) tag -a -m v0.2.0 v0.2.0 && \(git) tag nightly", in: origin)
     && runShell("git clone -q origin source && cd source && git checkout -q v0.1.0", in: root)
   return prepared ? ReleaseFixture(root: root, origin: origin, sourceFolder: sourceFolder) : nil
 }

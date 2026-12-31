@@ -12,6 +12,7 @@ runTests([
   ("ErrorVisibilityRoot", testErrorVisibilityRoot),
   ("FileSelectionResponder", testFileSelectionResponder),
   ("BuildInfo", testBuildInfo),
+  ("UTF8StreamDecoder", testUTF8StreamDecoder),
   ("ReleasedVersionFetcher", testReleasedVersionFetcher),
   ("ReleasedVersionFetcherUnknown", testReleasedVersionFetcherUnknown),
   ("UpdateResolver", testUpdateResolver),

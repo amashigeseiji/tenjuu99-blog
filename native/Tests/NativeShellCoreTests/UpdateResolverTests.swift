@@ -20,6 +20,11 @@ func testUpdateResolver(_ t: TestCase) {
     UpdateResolver.resolve(current: "", released: .known(["v0.7.0"])) == nil,
     "使っているバージョンが読めないときは「無い」と同じに扱う")
   t.expect(
-    UpdateResolver.resolve(current: "v0.6.0", released: .known(["0.7.0"])) == "0.7.0",
-    "先頭の v の有無は問わない")
+    UpdateResolver.resolve(current: "0.6.0", released: .known(["0.7.0", "release-0.8.0"])) == nil,
+    "リリースのタグの形（v に続けて番号）でない名前は、バージョンとして数えない")
+
+  // 判定したバージョンは、そのままリリースのタグの名前に戻せる（同期器が同じ対応を使う）
+  t.expect(ReleaseTag.name(for: "0.10.0") == "v0.10.0", "バージョンからタグの名前が決まる")
+  t.expect(ReleaseTag.version(of: "v0.10.0") == "0.10.0", "タグの名前からバージョンが決まる")
+  t.expect(ReleaseTag.version(of: "nightly") == nil, "リリースのタグでない名前にバージョンは無い")
 }
