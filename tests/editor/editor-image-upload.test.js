@@ -340,6 +340,17 @@ describe('コンバーターファクトリー は ビルトイン名からビ�
 
 // ─── Markdown挿入器 ───────────────────────────────────────────────
 
+describe('Markdown挿入器 は 空白や括弧を含む名前の画像でも、記法を壊さない宛先で画像参照を挿入できる', () => {
+  it('空白や括弧を含むパスは、記法を壊さない宛先に直して挿入する', () => {
+    const result = insertImageMarkdown('前後', 1, '/image/post/my photo (1).png')
+    assert.strictEqual(result, '前![](/image/post/my%20photo%20%281%29.png)後')
+  })
+  it('記法を壊さないパスは、今までどおりそのまま挿入する', () => {
+    const result = insertImageMarkdown('前後', 1, '/image/post/photo.jpg')
+    assert.strictEqual(result, '前![](/image/post/photo.jpg)後')
+  })
+})
+
 describe('Markdown挿入器はカーソル位置に画像参照を挿入できる', () => {
   it('カーソル位置に ![](url) 形式の画像参照を挿入する', () => {
     const result = insertImageMarkdown('前の文章後の文章', 5, '/image/photo.jpg')

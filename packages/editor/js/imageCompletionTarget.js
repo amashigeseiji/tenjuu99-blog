@@ -1,3 +1,4 @@
+import { encodeDestination } from './destinationEncoder.js'
 import { createCachedLoader, fetchCandidateList, matchesAllTerms } from './completionCandidateSource.js'
 
 /**
@@ -14,6 +15,7 @@ export function createImageCompletionTarget({ load = () => fetchCandidateList('/
     candidates: async (query) => (await loadCached())
       .filter(image => matchesAllTerms(query, [image.path]))
       .map(image => ({ label: image.path, value: image.url })),
-    notation: (candidate) => `![](${candidate.value})`,
+    // 空白や括弧を含むパスでも記法が壊れないよう、宛先は #宛先エンコーダー を通す
+    notation: (candidate) => `![](${encodeDestination(candidate.value)})`,
   }
 }

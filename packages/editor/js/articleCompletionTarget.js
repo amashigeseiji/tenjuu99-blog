@@ -1,3 +1,4 @@
+import { encodeDestination } from './destinationEncoder.js'
 import { createCachedLoader, fetchCandidateList, matchesAllTerms } from './completionCandidateSource.js'
 
 /**
@@ -15,6 +16,6 @@ export function createArticleCompletionTarget({ load = () => fetchCandidateList(
       .filter(article => matchesAllTerms(query, [article.title, article.path]))
       .map(article => ({ label: article.title, detail: article.path, value: article.url })),
     // 題名に `[` `]` があるとリンクの記法が壊れるので打ち消す
-    notation: (candidate) => `[${candidate.label.replace(/([\[\]])/g, '\\$1')}](${candidate.value})`,
+    notation: (candidate) => `[${candidate.label.replace(/([\[\]])/g, '\\$1')}](${encodeDestination(candidate.value)})`,
   }
 }

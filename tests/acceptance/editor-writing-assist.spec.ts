@@ -19,6 +19,13 @@ const targetUrl = `/${workDir}/target`
 /** 既にサイトにある画像 */
 const imageName = 'writing-assist-photo.png'
 const imageUrl = `/image/${workDir}/${imageName}`
+/** 名前に空白や括弧を含む画像と、本文の記法に書かれるその宛先 */
+const spacedImageName = 'my photo (1).png'
+const spacedImagePath = `image/${workDir}/${spacedImageName}`
+const spacedImageDestination = `/image/${workDir}/my%20photo%20%281%29.png`
+/** パスに空白や括弧を含む記事と、本文の記法に書かれるその宛先 */
+const spacedTargetTitle = '受け入れ用の旅の記録'
+const spacedTargetDestination = `/${workDir}/day%201%20%28kyoto%29`
 
 // 1x1 透過 PNG（内容は問わないが、実在する画像ファイルとして置く）
 const TINY_PNG = Buffer.from(
@@ -32,6 +39,8 @@ test.beforeAll(async () => {
   fs.writeFileSync(path.join(pagesDir, 'work.md'), '---\ntitle: 受け入れ用の書きかけ\n---\n')
   fs.writeFileSync(path.join(pagesDir, 'target.md'), `---\ntitle: ${targetTitle}\n---\nリンク先の本文\n`)
   fs.writeFileSync(path.join(imageDir, imageName), TINY_PNG)
+  fs.writeFileSync(path.join(pagesDir, 'day 1 (kyoto).md'), `---\ntitle: ${spacedTargetTitle}\n---\n旅の本文\n`)
+  fs.writeFileSync(path.join(imageDir, spacedImageName), TINY_PNG)
 })
 
 test.afterAll(async () => {
@@ -154,7 +163,8 @@ test.describe('US-02: 既にある画像を、パスを調べずに本文に入�
     await expect(completionWindow(page).getByRole('option').first()).toBeVisible()
 
     // When: 候補からひとつ選ぶ（数文字打って絞り込み、決める）
-    await page.keyboard.type('writing-assist')
+    // 置き場所の名前（acceptance-writing-assist）にも合わないよう、ファイル名まで打って1件に絞る
+    await page.keyboard.type('writing-assist-photo')
     const option = completionWindow(page).getByRole('option', { name: new RegExp(imageName) })
     await expect(option).toBeVisible()
     await expect(completionWindow(page).getByRole('option')).toHaveCount(1)
@@ -185,7 +195,7 @@ test.describe('US-02: 既にある画像を、パスを調べずに本文に入�
   test('シナリオ 3: 選んだ画像を、元に戻せる', async ({ page }) => {
     // Given: 候補から画像を選び、画像の記法が完成した
     const textarea = await openWorkArticle(page)
-    await page.keyboard.type('![writing-assist')
+    await page.keyboard.type('![writing-assist-photo')
     await expect(completionWindow(page).getByRole('option')).toHaveCount(1)
     await page.keyboard.press('Enter')
     await expect(textarea).toHaveValue(`![](${imageUrl})`)
@@ -194,7 +204,42 @@ test.describe('US-02: 既にある画像を、パスを調べずに本文に入�
     await undo(page)
 
     // Then: 完成した記法が消え、選ぶ前の状態に戻る
-    await expect(textarea).toHaveValue('![writing-assist')
+    await expect(textarea).toHaveValue('![writing-assist-photo')
+  })
+
+  test('シナリオ 4: 名前に空白や括弧を含む画像も、選ぶと入り、プレビューに表示される', async ({ page }) => {
+    // Given: サイトに、名前に空白や括弧を含む画像が既にあり、作成者が記事を開いている
+    const textarea = await openWorkArticle(page)
+
+    // When: 本文で画像の記法を打ち始め、候補からその画像を選ぶ
+    await page.keyboard.type('![my photo')
+    await expect(completionWindow(page).getByRole('option')).toHaveCount(1)
+    await page.keyboard.press('Enter')
+
+    // Then: 画像の記法が完成する
+    await expect(textarea).toHaveValue(`![](${spacedImageDestination})`)
+
+    // And: パスを一度も手で打たずに、プレビューにその画像が1つの画像として表示される
+    await expect.poll(() => previewHtml(page)).toContain(`<img src="${spacedImageDestination}"`)
+    const response = await page.request.get(spacedImageDestination)
+    expect(response.ok()).toBe(true)
+  })
+
+  test('シナリオ 5: 補完で入れたその画像は、画像ライブラリで、この記事から参照されていると読める', async ({ page }) => {
+    // Given: 名前に空白や括弧を含む画像を補完で本文に入れ、記事が保存されている
+    await openWorkArticle(page)
+    await page.keyboard.type('![my photo')
+    await expect(completionWindow(page).getByRole('option')).toHaveCount(1)
+    await page.keyboard.press('Enter')
+    await expect
+      .poll(() => fs.readFileSync(path.join(pagesDir, 'work.md'), 'utf8'))
+      .toContain(`![](${spacedImageDestination})`)
+
+    // When: 画像ライブラリでその画像を開く
+    await gotoWithRetry(page, `/editor?image=${encodeURIComponent(spacedImagePath)}`)
+
+    // Then: 参照している記事として、書いた記事が挙がっている
+    await expect(page.locator('.image-detail-references')).toContainText(workArticle)
   })
 })
 
@@ -253,5 +298,21 @@ test.describe('US-03: 別の記事へのリンクを、パスを調べずに本�
 
     // Then: 完成したリンクが消え、選ぶ前の状態に戻る
     await expect(textarea).toHaveValue('[受け入れ用のリンク')
+  })
+
+  test('シナリオ 4: パスに空白を含む記事も、選ぶとリンクが張られ、プレビューのリンクが目的の記事を指す', async ({ page }) => {
+    // Given: サイトに、パスに空白や括弧を含む記事があり、作成者が記事を開いている
+    const textarea = await openWorkArticle(page)
+
+    // When: 本文でリンクの記法を打ち始め、候補からその記事を選ぶ
+    await page.keyboard.type('[旅の記録')
+    await expect(completionWindow(page).getByRole('option', { name: new RegExp(spacedTargetTitle) })).toBeVisible()
+    await page.keyboard.press('Enter')
+
+    // Then: リンクが完成する
+    await expect(textarea).toHaveValue(`[${spacedTargetTitle}](${spacedTargetDestination})`)
+
+    // And: パスを一度も手で打たずに、プレビューのリンクが目的の記事を指している
+    await expect.poll(() => previewHtml(page)).toContain(`<a href="${spacedTargetDestination}"`)
   })
 })

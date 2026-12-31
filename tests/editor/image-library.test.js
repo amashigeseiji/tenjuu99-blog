@@ -337,6 +337,34 @@ describe('参照記事逆引き器は画像パスのローカル参照を記事�
 
 // ─── 参照更新器 ───────────────────────────────────────────────
 
+describe('参照更新器 は 記法を壊さない形に直された宛先の参照も、除去・書き換えできる', () => {
+  const encoded = '/image/post/my%20photo%20%281%29.png'
+
+  it('直された宛先の参照を、新しいパスに書き換えられる', () => {
+    const content = `本文\n![alt](${encoded})\n続き\n`
+    const result = updateReference(content, 'image/post/my photo (1).png', 'image/post/renamed.png')
+    assert.strictEqual(result, '本文\n![alt](/image/post/renamed.png)\n続き\n')
+  })
+
+  it('直された宛先の参照を、除去できる', () => {
+    const content = `本文\n![alt](${encoded})\n続き\n`
+    const result = updateReference(content, 'image/post/my photo (1).png', null)
+    assert.strictEqual(result, '本文\n\n続き\n')
+  })
+
+  it('img タグの src が直された形でも、新しいパスに書き換えられる', () => {
+    const content = `本文\n<img src="${encoded}" alt="犬">\n`
+    const result = updateReference(content, 'image/post/my photo (1).png', 'image/post/renamed.png')
+    assert.strictEqual(result, '本文\n<img src="/image/post/renamed.png" alt="犬">\n')
+  })
+
+  it('書き換え先のパスが空白や括弧を含むときは、記法を壊さない宛先に直して書く', () => {
+    const content = '本文\n![alt](/image/post/a.jpg)\n'
+    const result = updateReference(content, 'image/post/a.jpg', 'image/post/new name (2).jpg')
+    assert.strictEqual(result, '本文\n![alt](/image/post/new%20name%20%282%29.jpg)\n')
+  })
+})
+
 describe('参照更新器は記事の内容から指定した画像参照を除去または新しいパスに書き換えることができる', () => {
   it('本文のMarkdown画像参照を新しいパスに書き換えられる', () => {
     const content = '---\ntitle: hello\n---\n本文\n![alt](/image/post/hello/a.jpg)\n続き\n'

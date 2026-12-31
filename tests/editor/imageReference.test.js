@@ -4,6 +4,7 @@ import { collectTarget } from '../../packages/editor/server/publishTargetCollect
 import { extractImageReferences } from '../../packages/editor/js/imageReferenceExtractor.js'
 import { extractFrontmatterImageReferences } from '../../packages/editor/js/frontmatterImageReferenceExtractor.js'
 import { isImagePath } from '../../packages/editor/js/imagePathDetector.js'
+import { encodeDestination } from '../../packages/editor/js/destinationEncoder.js'
 
 describe('公開対象コレクターは記事由来のすべての画像参照から公開対象を収集できる', () => {
   it('本文（Markdown記法・imgタグ）と frontmatter の画像参照がすべて公開対象に含まれる', () => {
@@ -29,6 +30,39 @@ describe('公開対象コレクターは記事由来のすべての画像参照�
       it('ローカル画像のパスを抽出し、外部URLは除く', () => {
         const content = '![猫](/image/post/cat.jpg)\n![外部](https://example.com/a.png)'
         assert.deepStrictEqual(extractImageReferences(content), ['/image/post/cat.jpg'])
+      })
+    })
+    describe('画像参照抽出器 は 記法を壊さない形に直された宛先からも、もとの画像のパスを取り出せる', () => {
+      it('空白や括弧を含む名前の画像の宛先から、もとのパスを取り出す', () => {
+        const content = [
+          `![](${encodeDestination('/image/post/my photo (1).png')})`,
+          `![説明](${encodeDestination('/image/全角　空白.png')} "題")`,
+        ].join('\n')
+        assert.deepStrictEqual(
+          extractImageReferences(content),
+          ['/image/post/my photo (1).png', '/image/全角　空白.png']
+        )
+      })
+      it('手で書かれた、直された形の宛先からも、もとのパスを取り出す', () => {
+        assert.deepStrictEqual(
+          extractImageReferences('![](/image/post/my%20photo%20%281%29.png)'),
+          ['/image/post/my photo (1).png']
+        )
+      })
+      it('img タグの src が直された形でも、もとのパスを取り出す', () => {
+        assert.deepStrictEqual(
+          extractImageReferences('<img src="/image/post/my%20photo.png">'),
+          ['/image/post/my photo.png']
+        )
+      })
+      it('公開対象コレクターは、戻したあとのパスが置き場所の外を指す参照を公開対象に含めない', () => {
+        const target = collectTarget('post/hello.md', '![](/image/%2E%2E%2F%2E%2E%2Fsecret.png)', 'src')
+        assert.deepStrictEqual(target.imageFiles, [])
+      })
+      it('公開対象コレクターは、その画像を公開対象に含める', () => {
+        const content = `本文\n![](${encodeDestination('/image/post/my photo (1).png')})`
+        const target = collectTarget('post/hello.md', content, 'src')
+        assert.deepStrictEqual(target.imageFiles, ['src/image/post/my photo (1).png'])
       })
     })
     describe('画像参照抽出器は本文に埋め込まれた img タグの参照を抽出できる', () => {

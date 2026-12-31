@@ -37,4 +37,11 @@ describe('記事補完対象 は 選ばれた補完候補から、本文に入�
     const target = createArticleCompletionTarget({ load: async () => [] })
     assert.strictEqual(target.notation({ label: '[速報] お知らせ', value: '/news' }), '[\\[速報\\] お知らせ](/news)')
   })
+  it('空白や括弧を含むパスの記事でも、リンクの記法が壊れない', () => {
+    const target = createArticleCompletionTarget({ load: async () => [] })
+    assert.strictEqual(
+      target.notation({ label: '旅の記録', value: '/travel/day 1 (kyoto)' }),
+      '[旅の記録](/travel/day%201%20%28kyoto%29)'
+    )
+  })
 })

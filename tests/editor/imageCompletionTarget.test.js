@@ -38,4 +38,11 @@ describe('画像補完対象 は 選ばれた補完候補から、本文に入�
     const [candidate] = await target.candidates('shiba')
     assert.strictEqual(target.notation(candidate), '![](/image/shiba-inu.jpeg)')
   })
+  it('空白や括弧を含む名前の画像でも、画像の記法が壊れない', () => {
+    const target = createImageCompletionTarget({ load: async () => [] })
+    assert.strictEqual(
+      target.notation({ label: 'post/my photo (1).png', value: '/image/post/my photo (1).png' }),
+      '![](/image/post/my%20photo%20%281%29.png)'
+    )
+  })
 })
