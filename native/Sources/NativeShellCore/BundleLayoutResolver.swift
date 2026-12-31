@@ -12,6 +12,8 @@ public struct BundleLayout: Equatable {
   /// コンテンツルートのコードからの `@tenjuu99/blog` への参照を同梱コードへ解決する。
   /// コンテンツルートには一切書き込まない（既存物保護）。
   public let moduleResolverRegistrationURL: URL
+  /// 配布物組み立て器が書き込んだ、アプリのバージョンとソースフォルダの場所（BuildInfo）。
+  public let buildInfoURL: URL
 }
 
 public enum BundleLayoutResolver {
@@ -36,7 +38,8 @@ public enum BundleLayoutResolver {
     return BundleLayout(
       nodeExecutableURL: nodeExecutableURL,
       serverEntryURL: serverEntryURL,
-      moduleResolverRegistrationURL: moduleResolverRegistrationURL
+      moduleResolverRegistrationURL: moduleResolverRegistrationURL,
+      buildInfoURL: resourcesURL.appendingPathComponent("build-info.json")
     )
   }
 }

@@ -11,3 +11,4 @@ witness（受け入れテスト）が無いため登記しなかった行為。
 | アプリ利用者 | 記事の保存・プレビュー・ファイルツリー操作をアプリ内で一通り行える | plans/archives/native-mac-shell | 同上 |
 | アプリ利用者 | アプリを終了するとサーバーも終了する | plans/archives/native-mac-shell | 同上 |
 | 開発者 | 公開に関わる概念を、特定の手段の言葉なしで語れる | plans/archives/publish-abstraction | 受け入れテスト（US-02）が全シナリオ skip（設計レビュー・構造で担保） |
+| アプリ利用者 | 新しいバージョンが出たことをアプリの中で知り、アプリの中の操作だけで新しいバージョンに替えられる | plans/archives/app-update | 受け入れテストが全シナリオ skip（Swift の単体テスト＋手動検証 2027-01-01） |
