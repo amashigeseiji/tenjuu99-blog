@@ -307,6 +307,49 @@ main:not(.sidebar-close) .editor {
   margin: 0;
   min-height: 1.2em;
 }
+.completion-window {
+  position: fixed;
+  z-index: 10;
+  margin: 2px 0 0;
+  padding: 4px 0;
+  list-style: none;
+  min-width: 200px;
+  max-width: min(480px, 90vw);
+  max-height: 240px;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  font-size: 0.9em;
+}
+.completion-window[hidden] {
+  display: none;
+}
+.completion-window li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 2px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.completion-window li:hover {
+  background: var(--hover-bg);
+}
+.completion-window li.selected {
+  background: var(--light-green);
+  color: #fff;
+}
+.completion-window .completion-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.completion-window .completion-detail {
+  opacity: 0.7;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 #confirmDialog {
   border: 1px solid #ccc;
   border-radius: 8px;

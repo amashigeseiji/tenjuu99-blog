@@ -1,0 +1,19 @@
+import { createCachedLoader, fetchCandidateList, matchesAllTerms } from './completionCandidateSource.js'
+
+/**
+ * @vocab 画像補完対象
+ * @test tests/editor/imageCompletionTarget.test.js
+ * #補完対象 のうち画像を担う。サイトにある画像を #補完候補 として挙げ、
+ * 打った文字（パスの一部）で絞り込み、選ばれた候補から画像の記法を組み立てる。
+ * @param {{ load?: () => Promise<{ path: string, url: string }[]>, ttl?: number, now?: () => number }} [deps]
+ * @returns {import('./completionCandidateSource.js').CompletionTarget}
+ */
+export function createImageCompletionTarget({ load = () => fetchCandidateList('/get_image_candidates', 'images'), ttl, now } = {}) {
+  const loadCached = createCachedLoader(load, { ttl, now })
+  return {
+    candidates: async (query) => (await loadCached())
+      .filter(image => matchesAllTerms(query, [image.path]))
+      .map(image => ({ label: image.path, value: image.url })),
+    notation: (candidate) => `![](${candidate.value})`,
+  }
+}

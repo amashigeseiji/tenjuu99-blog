@@ -1,0 +1,118 @@
+import { detectCompletionContext } from './completionContextDetector.js'
+import { applyBodyRewrite } from './bodyTextRewriter.js'
+import { isComposingKeydown } from './bodyTextInput.js'
+
+/**
+ * @typedef {import('./completionCandidateSource.js').CompletionCandidate} CompletionCandidate
+ * @typedef {import('./completionCandidateSource.js').CompletionTarget} CompletionTarget
+ */
+
+/**
+ * @vocab 補完コントローラー
+ * @test tests/editor/completionController.test.js
+ * 本文の打鍵に合わせて #補完 を進める。
+ * - 打つたびに #補完文脈検出器 に尋ね、文脈があれば #補完対象 に候補を絞り込ませて #補完ウィンドウ を出す
+ * - 合う候補が無い・文脈を外れた・本文からフォーカスが外れた、のいずれかで閉じる
+ * - ウィンドウが出ているあいだだけ、上下で選び、Enter / Tab で決め、Escape で閉じる。ほかのキーには触らない
+ * - カーソルを動かされたら、動いた先で文脈を読みなおす（外れていれば閉じる）
+ * - Escape で閉じた記法は、作成者が自分で打つつもりとみなし、その記法を打っているあいだは出しなおさない
+ * - 決まった候補の記法は、打ちかけの記法と置き換える形で #本文書き換え器 から本文に入れる。
+ *   決める時点で文脈を読みなおし、ウィンドウを出したときの記法から離れていれば、本文に触らず閉じる
+ * - 候補を取り寄せられない・ウィンドウを出せないときは、書く邪魔をせず引き下がる
+ * 変換中の打鍵には応じない。
+ *
+ * 改行を「候補を決める」操作として引き受けるので、改行に応じるほかの装置（記法応答器）より先に配線すること。
+ * @param {{ textarea: HTMLTextAreaElement,
+ *           window: ReturnType<typeof import('./completionWindow.js').createCompletionWindow>,
+ *           targets: Record<string, CompletionTarget>,
+ *           detect?: typeof detectCompletionContext,
+ *           apply?: typeof applyBodyRewrite }} deps
+ * @returns {{ close: () => void }}
+ */
+export function createCompletionController({ textarea, window: completionWindow, targets, detect = detectCompletionContext, apply = applyBodyRewrite }) {
+  /** @type {import('./completionContextDetector.js').CompletionContext|null} ウィンドウを出している記法 */
+  let context = null
+  /** ウィンドウを出した（または最後に読みなおした）ときのカーソルの位置 */
+  let cursorAtUpdate = -1
+  let dismissedFrom = null
+  let requestId = 0
+
+  /** いまのカーソルの位置での補完の文脈（範囲選択中は無し） */
+  const detectNow = () => textarea.selectionStart === textarea.selectionEnd
+    ? detect(textarea.value, textarea.selectionStart)
+    : null
+
+  const close = () => {
+    requestId++
+    context = null
+    completionWindow.hide()
+  }
+
+  const update = async () => {
+    cursorAtUpdate = textarea.selectionStart
+    const detected = detectNow()
+    if (!detected) { dismissedFrom = null; return close() }
+    if (detected.from === dismissedFrom) return close()
+    dismissedFrom = null
+    const target = targets[detected.target]
+    if (!target) return close()
+    const id = ++requestId
+    try {
+      const candidates = await target.candidates(detected.query)
+      if (id !== requestId) return // 待っているあいだに次の打鍵があった
+      if (candidates.length === 0) return close()
+      context = detected
+      completionWindow.show(candidates)
+    } catch (e) {
+      console.log(e)
+      if (id === requestId) close()
+    }
+  }
+
+  const pick = (candidate) => {
+    const current = detectNow()
+    const stillSameNotation = context && current && current.from === context.from && current.target === context.target
+    if (!stillSameNotation || !candidate) return close()
+    const rewrite = {
+      from: current.from,
+      to: textarea.selectionStart,
+      insert: targets[current.target].notation(candidate),
+    }
+    close()
+    apply(textarea, rewrite)
+  }
+
+  textarea.addEventListener('input', (e) => {
+    if (e.isComposing) return
+    update()
+  })
+  // 変換の確定で入った文字（`[` を全角入力から確定した場合など）にも応じる
+  textarea.addEventListener('compositionend', () => update())
+
+  textarea.addEventListener('keydown', (e) => {
+    if (!completionWindow.isOpen()) return
+    if (isComposingKeydown(e)) return
+    switch (e.key) {
+      case 'ArrowDown': completionWindow.move(1); break
+      case 'ArrowUp': completionWindow.move(-1); break
+      case 'Enter':
+      case 'Tab': pick(completionWindow.current()); break
+      case 'Escape': dismissedFrom = context?.from ?? null; close(); break
+      default: return
+    }
+    e.preventDefault()
+  })
+
+  // 左右・Home・End などでカーソルが動いたら、動いた先で文脈を読みなおす
+  textarea.addEventListener('keyup', () => {
+    if (!completionWindow.isOpen()) return
+    if (textarea.selectionStart !== cursorAtUpdate) update()
+  })
+
+  textarea.addEventListener('blur', close)
+  // クリックでカーソルを動かしたら、打っていた記法からは離れたとみなす
+  textarea.addEventListener('click', close)
+  completionWindow.onPick(pick)
+
+  return { close }
+}
