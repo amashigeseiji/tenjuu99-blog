@@ -170,7 +170,7 @@ open ~/Library/Logs/Hangi/
 それより前のアプリを使っている場合は、一度だけ、ターミナルで更新します。アプリを終了してから実行してください。
 
 ```bash
-cd ~/tenjuu99-blog && git pull && sh scripts/app-bundle/build-app.sh
+cd ~/tenjuu99-blog && git checkout main && git pull && sh scripts/app-bundle/build-app.sh
 ```
 
 ```bash
@@ -188,7 +188,7 @@ rm -rf /Applications/Hangi.app /Applications/tenjuu99-blog.app && cp -R ~/tenjuu
 一度だけ、ターミナルで入れ直します。アプリを終了してから実行してください。
 
 ```bash
-cd ~/tenjuu99-blog && git pull && sh scripts/app-bundle/build-app.sh
+cd ~/tenjuu99-blog && git checkout main && git pull && sh scripts/app-bundle/build-app.sh
 ```
 
 ```bash
