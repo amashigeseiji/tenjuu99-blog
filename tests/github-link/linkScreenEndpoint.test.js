@@ -198,6 +198,16 @@ describe('つなぐ画面エンドポイントは、コンテンツルートに�
     assert.strictEqual(bodies[0].client_id, 'from-env')
   })
 
+  it('差し替えの指定が無いときは、アプリに入っている既定の識別子を使う', async () => {
+    const { createContentRootLinkEndpoint } = await import('../../lib/github-link/linkScreenEndpoint.js')
+    const bodies = []
+    const fetch = async (url, init) => { bodies.push(JSON.parse(init.body)); return { ok: true, status: 200, json: async () => ({ device_code: 'd', user_code: 'u', verification_uri: 'v', expires_in: 900, interval: 5 }) } }
+    const endpoint = createContentRootLinkEndpoint({ contentRoot: '/nowhere', siteConfig: {}, env: {}, fetch, wait: () => new Promise(() => {}) })
+    const started = await endpoint.answer('POST', '/github-link/start')
+    assert.strictEqual(started.status, 200)
+    assert.ok(bodies[0].client_id, '既定の識別子が入っている')
+  })
+
   it('環境変数が空のときは、サイト固有の設定の識別子を使う', async () => {
     const { createContentRootLinkEndpoint } = await import('../../lib/github-link/linkScreenEndpoint.js')
     const bodies = []
