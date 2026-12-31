@@ -64,7 +64,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
       "WebAutomaticTextReplacementEnabled",
     ]
     let defaults = UserDefaults.standard
-    for key in keys where defaults.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "")?[key] == nil {
+    // `swift run` などバンドル外で起動すると bundleIdentifier は nil になり、
+    // UserDefaults のアプリドメインはプロセス名になる。
+    let domainName = Bundle.main.bundleIdentifier ?? ProcessInfo.processInfo.processName
+    let saved = defaults.persistentDomain(forName: domainName) ?? [:]
+    for key in keys where saved[key] == nil {
       defaults.set(false, forKey: key)
     }
   }
