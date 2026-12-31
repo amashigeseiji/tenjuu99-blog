@@ -65,6 +65,114 @@
       ],
       "src": null,
       "wip": { "status": "new", "discovered": "tdd-run" }
+    },
+    {
+      "name": "ソースフォルダ",
+      "en": "SourceFolder",
+      "context": "app-bundle",
+      "domain": "solution",
+      "definition": "#配布物 を組み立てた元のソース一式が置かれたフォルダ。 #アプリ更新 では、ここを新しい #アプリのバージョン の中身に合わせてから、新しい配布物を組み立てる。",
+      "relations": [
+        { "type": "references", "target": "配布物", "note": "組み立て元" },
+        { "type": "references", "target": "アプリ更新", "note": "アプリ更新が使う" }
+      ],
+      "src": "native/Sources/NativeShellCore/BuildInfo.swift",
+      "wip": { "status": "new", "discovered": "tdd-run" }
+    },
+    {
+      "name": "リリースバージョン取得器",
+      "en": "ReleasedVersionFetcher",
+      "context": "app-bundle",
+      "domain": "solution",
+      "definition": "#ソースフォルダ の取得元に出ている #アプリのバージョン の一覧を取得する装置。取得できないとき（つながらない・ソースフォルダが無い等）は、エラーにせず「分からない」と答える。",
+      "relations": [
+        { "type": "references", "target": "ソースフォルダ", "note": "その取得元を調べる" },
+        { "type": "references", "target": "アプリのバージョン", "note": "一覧を返す" }
+      ],
+      "src": "native/Sources/NativeShellCore/ReleasedVersionFetcher.swift",
+      "wip": { "status": "new", "discovered": "tdd-run" }
+    },
+    {
+      "name": "更新判定器",
+      "en": "UpdateResolver",
+      "context": "app-bundle",
+      "domain": "solution",
+      "definition": "使っている #アプリのバージョン と、出ているバージョンの一覧から、より新しいバージョンがあるか、あるならどれがいちばん新しいかを判定する装置。一覧が「分からない」のときは「無い」と同じに扱う。",
+      "relations": [
+        { "type": "references", "target": "リリースバージョン取得器", "note": "結果を受ける" },
+        { "type": "references", "target": "新しいバージョンの知らせ", "note": "現れるかを決める" }
+      ],
+      "src": "native/Sources/NativeShellCore/UpdateResolver.swift",
+      "wip": { "status": "new", "discovered": "tdd-run" }
+    },
+    {
+      "name": "更新表示",
+      "en": "UpdateDisplay",
+      "context": "app-bundle",
+      "domain": "solution",
+      "definition": "#新しいバージョンの知らせ と #アプリ更新 の状態から、 #更新通知バー に出す文言と、受け付ける操作（更新する／開き直す／ログを表示）を組み立てる装置。出すものが無いときは「何も出さない」と答える。",
+      "relations": [
+        { "type": "references", "target": "更新判定器", "note": "結果を受ける" },
+        { "type": "references", "target": "アプリ更新", "note": "状態を受ける" },
+        { "type": "references", "target": "更新通知バー", "note": "内容を渡す" }
+      ],
+      "src": "native/Sources/NativeShellCore/UpdateDisplay.swift",
+      "wip": { "status": "new", "discovered": "tdd-run" }
+    },
+    {
+      "name": "アプリ更新進行器",
+      "en": "AppUpdateRunner",
+      "context": "app-bundle",
+      "domain": "solution",
+      "definition": "#アプリ更新 を始めから終わりまで進める装置。 #ソースフォルダ同期器 と #配布物ビルド手順 を順に動かし、どちらも成功すれば「開き直し待ち」、どこかで失敗すれば「失敗」に進める。入っている #配布物 には触れない。",
+      "relations": [
+        { "type": "contains", "target": "ソースフォルダ同期器", "note": "先に動かす" },
+        { "type": "contains", "target": "配布物ビルド手順", "note": "続けて動かす" },
+        { "type": "references", "target": "診断ログ書き出し", "context": "native-shell", "note": "経過を渡す" },
+        { "type": "references", "target": "アプリ更新", "note": "状態を進める" }
+      ],
+      "src": "native/Sources/NativeShellCore/AppUpdateRunner.swift",
+      "wip": { "status": "new", "discovered": "tdd-run" }
+    },
+    {
+      "name": "ソースフォルダ同期器",
+      "en": "SourceFolderSyncer",
+      "context": "app-bundle",
+      "domain": "solution",
+      "definition": "#ソースフォルダ を、指定した #アプリのバージョン の中身に合わせる装置。フォルダに手元の変更が残っていても、指定したバージョンの中身に揃える。",
+      "relations": [
+        { "type": "references", "target": "ソースフォルダ", "note": "書き換える" },
+        { "type": "belongs_to", "target": "アプリ更新進行器", "note": "使われる" }
+      ],
+      "src": "native/Sources/NativeShellCore/SourceFolderSyncer.swift",
+      "wip": { "status": "new", "discovered": "tdd-run" }
+    },
+    {
+      "name": "配布物ビルド手順",
+      "en": "BundleBuildProcedure",
+      "context": "app-bundle",
+      "domain": "solution",
+      "definition": "#ソースフォルダ の今の中身から、新しい #配布物 を組み立てるまでの一連の手順。依存の取得、アプリ本体のビルド、 #配布物組み立て器 の実行を順に行う。",
+      "relations": [
+        { "type": "references", "target": "配布物組み立て器", "note": "使う" },
+        { "type": "references", "target": "ソースフォルダ", "note": "組み立て元" },
+        { "type": "belongs_to", "target": "アプリ更新進行器", "note": "使われる" }
+      ],
+      "src": "native/Sources/NativeShellCore/BundleBuildProcedure.swift",
+      "wip": { "status": "new", "discovered": "tdd-run" }
+    },
+    {
+      "name": "配布物入れ替え器",
+      "en": "BundleReplacer",
+      "context": "app-bundle",
+      "domain": "solution",
+      "definition": "入っている #配布物 を、新しく組み立てた配布物に入れ替える装置。入れ替えの途中で失敗したときは、元の配布物を元の場所に戻す。",
+      "relations": [
+        { "type": "references", "target": "配布物", "note": "入れ替える" },
+        { "type": "references", "target": "アプリ更新", "note": "「開き直し待ち」のときに使われる" }
+      ],
+      "src": "native/Sources/NativeShellCore/BundleReplacer.swift",
+      "wip": { "status": "new", "discovered": "tdd-run" }
     }
   ]
 }

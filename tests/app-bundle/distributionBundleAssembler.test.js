@@ -129,3 +129,96 @@ describe('配布物組み立て器は Node本体・ネイティブ依存・ソ�
     }
   })
 })
+
+/**
+ * 組み立ての入力になる最小の配置（Info.plist だけを持つアプリの殻）を用意する
+ * @returns {Promise<{manifestPath: string, roots: Record<string, string>, appOutputPath: string}>}
+ */
+async function prepareAppShell() {
+  const appShellDir = path.join(workDir, 'appShell')
+  await mkdir(appShellDir, { recursive: true })
+  await writeFile(
+    path.join(appShellDir, 'Info.plist'),
+    [
+      '<plist version="1.0">',
+      '<dict>',
+      '  <key>CFBundleName</key>',
+      '  <string>tenjuu99-blog</string>',
+      '  <key>CFBundleShortVersionString</key>',
+      '  <string>0.1.0</string>',
+      '  <key>CFBundleVersion</key>',
+      '  <string>1</string>',
+      '</dict>',
+      '</plist>',
+    ].join('\n')
+  )
+  const manifestPath = path.join(workDir, 'manifest.json')
+  await writeFile(
+    manifestPath,
+    JSON.stringify({ entries: [{ src: 'appShell/Info.plist', dest: 'Contents/Info.plist' }] })
+  )
+  return {
+    manifestPath,
+    roots: { appShell: appShellDir },
+    appOutputPath: path.join(workDir, 'output', 'tenjuu99-blog.app'),
+  }
+}
+
+/**
+ * 配布物に書き込まれた情報を読む
+ * @param {string} appOutputPath
+ * @returns {Promise<{appVersion: string, sourceFolder: string}>}
+ */
+async function readBuildInfo(appOutputPath) {
+  return JSON.parse(
+    await readFile(path.join(appOutputPath, 'Contents/Resources/build-info.json'), 'utf8')
+  )
+}
+
+describe('配布物組み立て器は、配布物にアプリのバージョンを書き込める', () => {
+  test('組み立てた配布物から、アプリのバージョンを読み取れる', async () => {
+    const options = await prepareAppShell()
+
+    await assemble({ ...options, buildInfo: { appVersion: '0.7.0', sourceFolder: '/src' } })
+
+    assert.equal((await readBuildInfo(options.appOutputPath)).appVersion, '0.7.0')
+  })
+
+  test('アプリの情報（Info.plist）のバージョンも、同じバージョンになる', async () => {
+    const options = await prepareAppShell()
+
+    await assemble({ ...options, buildInfo: { appVersion: '0.7.0', sourceFolder: '/src' } })
+
+    const plist = await readFile(path.join(options.appOutputPath, 'Contents/Info.plist'), 'utf8')
+    assert.match(plist, /<key>CFBundleShortVersionString<\/key>\s*<string>0\.7\.0<\/string>/)
+    // ほかの項目は書き換えない
+    assert.match(plist, /<key>CFBundleName<\/key>\s*<string>tenjuu99-blog<\/string>/)
+    assert.match(plist, /<key>CFBundleVersion<\/key>\s*<string>1<\/string>/)
+  })
+
+  test('書き込む情報を渡さなければ、配布物には何も書き込まない', async () => {
+    const options = await prepareAppShell()
+
+    await assemble(options)
+
+    await assert.rejects(readBuildInfo(options.appOutputPath), { code: 'ENOENT' })
+    const plist = await readFile(path.join(options.appOutputPath, 'Contents/Info.plist'), 'utf8')
+    assert.match(plist, /<string>0\.1\.0<\/string>/)
+  })
+})
+
+describe('配布物組み立て器は、配布物にソースフォルダの場所を書き込める', () => {
+  test('組み立てた配布物から、ソースフォルダの場所を読み取れる', async () => {
+    const options = await prepareAppShell()
+
+    await assemble({
+      ...options,
+      buildInfo: { appVersion: '0.7.0', sourceFolder: '/Users/someone/tenjuu99-blog' },
+    })
+
+    assert.equal(
+      (await readBuildInfo(options.appOutputPath)).sourceFolder,
+      '/Users/someone/tenjuu99-blog'
+    )
+  })
+})

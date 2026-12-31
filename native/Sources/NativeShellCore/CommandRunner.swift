@@ -1,0 +1,105 @@
+import Foundation
+
+/// 外部コマンドの実行結果
+struct CommandResult {
+  /// 終了コード
+  let exitCode: Int32
+  /// 標準出力と標準エラーを合わせた出力
+  let output: String
+  /// 制限時間を超えて打ち切ったかどうか
+  let timedOut: Bool
+
+  /// 制限時間内に、終了コード 0 で終わったかどうか
+  var succeeded: Bool { exitCode == 0 && !timedOut }
+}
+
+/// 外部コマンドを最後まで実行し、出力と終了コードを受け取る内部の道具。
+/// アプリ更新の装置（取得器・同期器・ビルド手順）が共通で使う。
+enum CommandRunner {
+  private final class OutputBuffer {
+    var text = ""
+  }
+
+  /// - Parameters:
+  ///   - executableURL: 実行するコマンド
+  ///   - arguments: 引数
+  ///   - currentDirectoryURL: 実行する場所
+  ///   - environment: 追加・上書きする環境変数
+  ///   - timeout: 制限時間（秒）。nil なら終わるまで待つ
+  ///   - onOutput: 出力を受け取るたびに呼ばれる。読み取り用のスレッドから呼ばれる
+  /// - Returns: 実行結果
+  /// - Throws: コマンドを起動できなかったとき
+  static func run(
+    executableURL: URL,
+    arguments: [String],
+    currentDirectoryURL: URL? = nil,
+    environment: [String: String] = [:],
+    timeout: TimeInterval? = nil,
+    onOutput: ((String) -> Void)? = nil
+  ) throws -> CommandResult {
+    let process = Process()
+    process.executableURL = executableURL
+    process.arguments = arguments
+    if let currentDirectoryURL {
+      process.currentDirectoryURL = currentDirectoryURL
+    }
+    process.environment = ProcessInfo.processInfo.environment.merging(environment) { _, new in new }
+
+    let pipe = Pipe()
+    process.standardOutput = pipe
+    process.standardError = pipe
+    process.standardInput = FileHandle.nullDevice
+
+    let exited = DispatchSemaphore(value: 0)
+    process.terminationHandler = { _ in exited.signal() }
+    try process.run()
+
+    let buffer = OutputBuffer()
+    let reading = DispatchSemaphore(value: 0)
+    let handle = pipe.fileHandleForReading
+    Thread.detachNewThread {
+      while true {
+        let data = handle.availableData
+        if data.isEmpty { break }
+        if let text = String(data: data, encoding: .utf8) {
+          buffer.text += text
+          onOutput?(text)
+        }
+      }
+      reading.signal()
+    }
+
+    var timedOut = false
+    if let timeout {
+      if exited.wait(timeout: .now() + timeout) == .timedOut {
+        timedOut = true
+        process.terminate()
+        exited.wait()
+      }
+    } else {
+      exited.wait()
+    }
+    // 孫プロセスが出力の口を持ったまま残ると読み取りが終わらないため、待つ時間に上限を置く
+    _ = reading.wait(timeout: .now() + 2)
+
+    return CommandResult(
+      exitCode: process.terminationStatus, output: buffer.text, timedOut: timedOut)
+  }
+
+  /// ソースフォルダの取得・同期に使うコマンドを実行する。
+  /// 認証を求める入力待ちで止まらないようにする。
+  static func runGit(
+    _ arguments: [String],
+    in sourceFolder: URL,
+    timeout: TimeInterval? = nil,
+    onOutput: ((String) -> Void)? = nil
+  ) throws -> CommandResult {
+    try run(
+      executableURL: URL(fileURLWithPath: "/usr/bin/git"),
+      arguments: ["-C", sourceFolder.path] + arguments,
+      environment: ["GIT_TERMINAL_PROMPT": "0"],
+      timeout: timeout,
+      onOutput: onOutput
+    )
+  }
+}

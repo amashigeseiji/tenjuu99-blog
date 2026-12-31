@@ -19,4 +19,8 @@ func testBundleLayoutResolver(_ t: TestCase) {
       == "/Applications/tenjuu99-blog.app/Contents/Resources/app/scripts/app-bundle/registerBundledModuleResolver.js",
     "同梱モジュール解決器の登録スクリプトパスは Contents/Resources/app/scripts/app-bundle 配下を指す"
   )
+  t.expect(
+    layout.buildInfoURL.path == "/Applications/tenjuu99-blog.app/Contents/Resources/build-info.json",
+    "組み立て器が書き込んだ情報は Contents/Resources/build-info.json を指す"
+  )
 }
