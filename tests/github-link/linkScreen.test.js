@@ -156,6 +156,47 @@ describe('つなぐ画面は、つないだ結果（つながった・許可さ�
     assert.ok(!asked.includes('POST /github-link/start'), 'つなぐ操作はしていない')
   })
 
+  it('開けないあいだに画面を開き直したとき、もうつながっていたら、つなぐ操作なしで開き直しを頼んで先へ進む', async () => {
+    const places = allPlaces()
+    const asked = []
+    const assigned = []
+    const fetch = async (url, init = {}) => {
+      asked.push(`${init.method ?? 'GET'} ${url}`)
+      if (url === '/github-link/reopen') return jsonResponse({ reopening: true }, 202)
+      return jsonResponse({ state: 'linked', reach: [{ target: 'templateSource', reachable: true, reason: null }] })
+    }
+    await initLinkScreen({ places, location: { search: '?return=/editor.html', assign: (url) => assigned.push(url) }, fetch, wait: async () => {} })
+    for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve))
+    assert.ok(asked.includes('POST /github-link/reopen'))
+    assert.ok(!asked.includes('POST /github-link/start'), 'つなぐ操作はしていない')
+    assert.deepStrictEqual(assigned, ['/editor.html'])
+  })
+
+  it('開けないあいだに画面を開き直したとき、つながらなかった結果が出ていたら、その結果を示す（つなぐ操作は出したまま）', async () => {
+    for (const [progress, text] of [[{ state: 'denied' }, /許可されなかった/], [{ state: 'expired' }, /時間内/], [{ state: 'idle', failure: 'offline' }, /通信できませんでした/]]) {
+      const places = allPlaces()
+      places.start.hidden = false
+      await initLinkScreen({ places, location: { search: '', assign: () => {} }, fetch: async () => jsonResponse(progress), wait: async () => {} })
+      assert.match(places.result.textContent, text)
+      assert.strictEqual(places.start.hidden && places.retry.hidden, false, 'つなぎ直す入口が残っている')
+    }
+  })
+
+  it('開いているコンテンツルートでは、前につないだ結果が残っていても、つなぐ操作から始める（古い結果を今の結果として見せない）', async () => {
+    const places = allPlaces()
+    places.start.hidden = false
+    const asked = []
+    const fetch = async (url, init = {}) => {
+      asked.push(`${init.method ?? 'GET'} ${url}`)
+      return jsonResponse({ state: 'linked', opened: true, reach: [] })
+    }
+    await initLinkScreen({ places, location: { search: '', assign: () => {} }, fetch, wait: async () => {} })
+    for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve))
+    assert.strictEqual(places.start.hidden, false)
+    assert.strictEqual(places.result.hidden, true)
+    assert.ok(!asked.includes('POST /github-link/reopen'))
+  })
+
   it('アプリの識別子が設定されていないときは、待っても直らないことが読める', async () => {
     const places = allPlaces()
     const fetch = async (url) => (url === '/github-link/start' ? jsonResponse({ state: 'idle', failure: 'notConfigured' }, 502) : jsonResponse({ state: 'idle' }))
@@ -210,6 +251,39 @@ describe('つなぐ画面は、届かなかった先とその理由を示せる'
     assert.strictEqual(new Set(texts.slice(0, 4)).size, 4)
     assert.strictEqual(texts[4], texts[3])
     assert.ok(texts.every(text => !/notFound|offline|unauthorized|somethingNew/.test(text)))
+  })
+
+  it('開いているコンテンツルートから来たときは、テンプレートの置き場に届かないままでも、編集画面へ戻る入口を示す（開き直しは頼まない）', async () => {
+    const places = allPlaces()
+    const asked = []
+    let first = true
+    const fetch = async (url, init = {}) => {
+      asked.push(`${init.method ?? 'GET'} ${url}`)
+      if (url === '/github-link/start') return jsonResponse({ state: 'waiting', linkCode, opened: true })
+      if (first) { first = false; return jsonResponse({ state: 'idle', opened: true }) }
+      return jsonResponse({ state: 'linked', opened: true, reach: [{ target: 'templateSource', reachable: false, reason: 'notFound' }] })
+    }
+    await initLinkScreen({ places, location: { search: '?return=/editor.html%3Fmd%3Da.md', assign: () => {} }, fetch, wait: async () => {} })
+    places.start.click()
+    for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve))
+    assert.match(places.unreachable.textContent, /テンプレートの置き場には届きませんでした/)
+    assert.ok(!asked.includes('POST /github-link/reopen'))
+    assert.strictEqual(places.back.hidden, false)
+    assert.strictEqual(places.back.href, '/editor.html?md=a.md')
+  })
+
+  it('開けないあいだは、テンプレートの置き場に届かないままなら、戻る入口を示さない（戻っても、つなぐ画面に案内されるだけ）', async () => {
+    const places = allPlaces()
+    let first = true
+    const fetch = async (url) => {
+      if (url === '/github-link/start') return jsonResponse({ state: 'waiting', linkCode })
+      if (first) { first = false; return jsonResponse({ state: 'idle' }) }
+      return jsonResponse({ state: 'linked', reach: [{ target: 'templateSource', reachable: false, reason: 'notFound' }] })
+    }
+    await initLinkScreen({ places, location: { search: '', assign: () => {} }, fetch, wait: async () => {} })
+    places.start.click()
+    for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve))
+    assert.strictEqual(places.back.hidden, true)
   })
 
   it('テンプレートの置き場に届かないままでは、開き直しを頼まない（開けずに失敗の画面になるのを避ける）', async () => {

@@ -63,3 +63,52 @@ describe('つながり通知は、つながっていない・通らなくなっ�
     await initLinkNotice({ el: null, returnTo: '/editor.html', fetch: async () => { throw new Error('呼ばないはず') } })
   })
 })
+
+describe('つながり通知は、つなぐ画面へ進む前に、書きかけを保存し、いま開いている場所を戻り先にできる', () => {
+  /** クリックできる画面の場所を模す */
+  const clickable = () => {
+    const listeners = {}
+    return {
+      textContent: '', title: '', href: '', hidden: true,
+      addEventListener: (type, fn) => { listeners[type] = fn },
+      click: async () => {
+        const event = { prevented: false, preventDefault() { this.prevented = true } }
+        await listeners.click?.(event)
+        return event
+      },
+    }
+  }
+  const notLinked = async () => ({ ok: true, json: async () => ({ state: 'notLinked' }) })
+
+  it('押したときに開いている場所を、戻り先にする（開いたあとで記事を切り替えていても、その記事に戻る）', async () => {
+    const el = clickable()
+    let current = '/editor?md=a.md'
+    const navigated = []
+    await initLinkNotice({ el, returnTo: () => current, fetch: notLinked, navigate: (url) => navigated.push(url) })
+    current = '/editor?md=b.md'
+    const event = await el.click()
+    assert.strictEqual(event.prevented, true)
+    assert.deepStrictEqual(navigated, [`/github-link?return=${encodeURIComponent('/editor?md=b.md')}`])
+  })
+
+  it('進む前に、書きかけの保存を済ませる', async () => {
+    const el = clickable()
+    const order = []
+    await initLinkNotice({
+      el, returnTo: () => '/editor', fetch: notLinked,
+      beforeLeave: async () => { order.push('saved'); return true },
+      navigate: () => order.push('navigated'),
+    })
+    await el.click()
+    assert.deepStrictEqual(order, ['saved', 'navigated'])
+  })
+
+  it('保存できなかったときは、編集画面に留まる', async () => {
+    const el = clickable()
+    const navigated = []
+    await initLinkNotice({ el, returnTo: () => '/editor', fetch: notLinked, beforeLeave: async () => false, navigate: (url) => navigated.push(url) })
+    const event = await el.click()
+    assert.strictEqual(event.prevented, true)
+    assert.deepStrictEqual(navigated, [])
+  })
+})

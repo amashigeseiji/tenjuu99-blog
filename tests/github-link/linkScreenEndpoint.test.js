@@ -136,6 +136,63 @@ describe('つなぐ画面エンドポイントは、認可フローの開始と�
   })
 })
 
+describe('つなぐ画面エンドポイントは、開始が重なっても、新しい試みの進み具合を古い試みで上書きしない', () => {
+  /** 接続コードの発行が終わる時機をテストから決められるエンドポイント */
+  const setupSlowIssue = () => {
+    const issues = []
+    const endpoint = createLinkScreenEndpoint({
+      obtainLinkCode: () => new Promise((resolve, reject) => issues.push({ resolve, reject })),
+      witnessGrant: async () => 'linked',
+      verifyReach: async () => [],
+    })
+    const progress = async () => JSON.parse((await endpoint.answer('GET', '/github-link/progress')).body)
+    const tick = () => new Promise(resolve => setImmediate(resolve))
+    return { endpoint, issues, progress, tick }
+  }
+  const codeOf = (code) => ({ ...issued, linkCode: { ...issued.linkCode, code } })
+
+  it('古い開始の発行が、新しい試みがつながったあとに終わっても、進み具合は「つながった」のまま', async () => {
+    const { endpoint, issues, progress, tick } = setupSlowIssue()
+    const older = endpoint.answer('POST', '/github-link/start')
+    const newer = endpoint.answer('POST', '/github-link/start')
+    issues[1].resolve(codeOf('NEW'))
+    await newer
+    await tick()
+    assert.strictEqual((await progress()).state, 'linked')
+    issues[0].resolve(codeOf('OLD'))
+    await older
+    await tick()
+    assert.strictEqual((await progress()).state, 'linked')
+  })
+
+  it('古い開始の発行が失敗しても、新しい試みの進み具合を「始められなかった」に変えない', async () => {
+    const { endpoint, issues, progress, tick } = setupSlowIssue()
+    const older = endpoint.answer('POST', '/github-link/start')
+    const newer = endpoint.answer('POST', '/github-link/start')
+    issues[1].resolve(codeOf('NEW'))
+    await newer
+    await tick()
+    issues[0].reject(new Error('古い発行の失敗'))
+    await older
+    assert.deepStrictEqual(await progress(), { state: 'linked', reach: [] })
+  })
+})
+
+describe('つなぐ画面エンドポイントは、コンテンツルートが開いているかを、進み具合と一緒に答えられる', () => {
+  const depsOf = (extra) => ({ obtainLinkCode: async () => issued, witnessGrant: () => new Promise(() => {}), verifyReach: async () => [], ...extra })
+
+  it('開いているコンテンツルートでは、開いていると答える（つなぐ画面が、編集画面へ戻れるかを知る）', async () => {
+    const endpoint = createLinkScreenEndpoint(depsOf({ contentRootOpened: true }))
+    assert.deepStrictEqual(JSON.parse((await endpoint.answer('GET', '/github-link/progress')).body), { state: 'idle', opened: true })
+    assert.strictEqual(JSON.parse((await endpoint.answer('POST', '/github-link/start')).body).opened, true)
+  })
+
+  it('開けないあいだ（つなぐ画面だけを出しているとき）は、開いているとは答えない', async () => {
+    const endpoint = createLinkScreenEndpoint(depsOf({}))
+    assert.deepStrictEqual(JSON.parse((await endpoint.answer('GET', '/github-link/progress')).body), { state: 'idle' })
+  })
+})
+
 describe('つなぐ画面エンドポイントは、開き直しが要るときだけ、開き直しの頼みに応じられる', () => {
   /** 開き直しの要否と、見届けの結果と、開き直した回数をテストから決められるエンドポイント */
   const setupReopen = (needed) => {

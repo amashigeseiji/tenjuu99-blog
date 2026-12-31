@@ -82,6 +82,20 @@ describe('エディタは整合した操作フローを提供できる', () => {
       })
     })
 
+    describe('自動保存は、保存できたかどうかを答えられる', () => {
+      const autoSaveWith = (fetchFn, filename = 'post/a.md') => createAutoSave({ getFilename: () => filename, getContent: () => 'x', onSaved: () => {}, fetchFn })
+
+      it('保存できたとき・保存するものが無いときは、できたと答える', async () => {
+        assert.strictEqual(await autoSaveWith(async () => ({ ok: true }))(), true)
+        assert.strictEqual(await autoSaveWith(async () => { throw new Error('呼ばないはず') }, '')(), true)
+      })
+
+      it('保存に失敗したとき・通信できなかったときは、できなかったと答える', async () => {
+        assert.strictEqual(await autoSaveWith(async () => ({ ok: false, status: 500 }))(), false)
+        assert.strictEqual(await autoSaveWith(async () => { throw new Error('down') })(), false)
+      })
+    })
+
     describe('自動保存初期化器は入力停止を検知して保存コールバックを呼べる', () => {
       it('textareaへの入力が止まった後、保存コールバックが呼ばれる', (t) => {
         t.mock.timers.enable({ apis: ['setTimeout'] })
