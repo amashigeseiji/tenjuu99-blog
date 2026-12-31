@@ -341,6 +341,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
     webView.load(URLRequest(url: URL(string: "http://127.0.0.1:\(Self.serverPort)/editor.html")!))
   }
 
+  /// @vocab アプリウィンドウ
+  /// 画面が別のウィンドウで開こうとした場所（つなぐ画面の「GitHub の画面を開く」など）を、
+  /// ふだんのブラウザで開く。アプリウィンドウの中では開かない（手動検証のみ）。
+  /// uiDelegate にこの受け口が無いと、別ウィンドウで開く入口は無反応になる。
+  func webView(
+    _ webView: WKWebView,
+    createWebViewWith configuration: WKWebViewConfiguration,
+    for navigationAction: WKNavigationAction,
+    windowFeatures: WKWindowFeatures
+  ) -> WKWebView? {
+    if let url = navigationAction.request.url, ["http", "https"].contains(url.scheme ?? "") {
+      NSWorkspace.shared.open(url)
+    }
+    return nil
+  }
+
   /// @vocab ファイル選択応答器
   /// 編集画面からのファイル選択要求（<input type="file"> 等）への応答の配線。
   /// 応答の整合はテスト済みの FileSelectionResponder が担い、ここはパネル表示の注入のみ（手動検証）。

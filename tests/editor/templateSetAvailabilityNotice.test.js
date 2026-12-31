@@ -21,9 +21,9 @@ describe('テンプレート状態表示は、取り寄せ状態と届かない�
     assert.match(text, /テンプレートを取り寄せられないため、開けませんでした/)
   })
 
-  it('認証情報が理由のときは、認証情報を用意・確認して開き直すよう促す', () => {
-    assert.match(noticeFor({ state: 'none', reason: 'noCredential' }), /認証情報を用意してから開き直してください/)
-    assert.match(noticeFor({ state: 'none', reason: 'unauthorized' }), /認証情報を確かめてから開き直してください/)
+  it('認証情報が理由のときは、GitHub につないで開き直すよう促す', () => {
+    assert.match(noticeFor({ state: 'none', reason: 'noCredential' }), /GitHub につないでから開き直してください/)
+    assert.match(noticeFor({ state: 'none', reason: 'unauthorized' }), /GitHub につなぎ直してから開き直してください/)
   })
 
   it('届かない理由ごとに、別の言葉で理由を示す', () => {
