@@ -33,13 +33,19 @@ describe('設定合成器は、サイト固有の設定とテンプレート一�
     assert.strictEqual(composed.distribute_raw, 'image,font,pdf')
   })
 
-  it('一覧を足し合わせるとき、両方にある値は一度だけ残り、空の値や前後の空白は落ちる', () => {
+  it('一覧を足し合わせるとき、両方にある値は一度だけ、サイト固有の側の位置で残り、空の値や前後の空白は落ちる', () => {
     const composed = compose(
       { helper: ' index.js , mine.js', packages: '' },
       { helper: 'index.js,tool.js,', packages: 'turbolinks' },
     )
-    assert.strictEqual(composed.helper, 'index.js,tool.js,mine.js')
+    assert.strictEqual(composed.helper, 'tool.js,index.js,mine.js')
     assert.strictEqual(composed.packages, 'turbolinks')
+  })
+
+  it('サイト固有の側が書いた並び順は、テンプレート一式の側の並び順に崩されない', () => {
+    const composed = compose({ packages: 'a', helper: 'b.js,a.js' }, { packages: 'a,b', helper: 'a.js,b.js,c.js' })
+    assert.strictEqual(composed.packages, 'b,a', '後に並んだパッケージが優先なので、サイト固有の側が挙げた a が b より後に残る')
+    assert.strictEqual(composed.helper, 'c.js,b.js,a.js')
   })
 
   it('一覧の項目が片方にしか無いときは、その値がそのまま残る', () => {
@@ -50,14 +56,22 @@ describe('設定合成器は、サイト固有の設定とテンプレート一�
 
   it('フックが両方にあるときは、フックの種類ごとにテンプレート一式の側を先にして足し合わせる', () => {
     const composed = compose(
-      { hooks: { afterIndexing: ['mine.js', 'category.js'], beforeRender: 'site.js' } },
+      { hooks: { afterIndexing: ['mine.js', 'category.js'], beforeRender: 'site.js', afterBuild: 'report.js' } },
       { hooks: { afterIndexing: 'category.js', afterBuild: ['notify.js'] } },
     )
     assert.deepStrictEqual(composed.hooks, {
-      afterIndexing: ['category.js', 'mine.js'],
-      afterBuild: ['notify.js'],
+      afterIndexing: ['mine.js', 'category.js'],
+      afterBuild: ['notify.js', 'report.js'],
       beforeRender: ['site.js'],
     })
+  })
+
+  it('フックを足し合わせるとき、空のファイル名や前後の空白は落ちる', () => {
+    const composed = compose(
+      { hooks: { afterIndexing: '', afterBuild: [' report.js ', ''] } },
+      { hooks: { afterIndexing: 'category.js', afterBuild: [] } },
+    )
+    assert.deepStrictEqual(composed.hooks, { afterIndexing: ['category.js'], afterBuild: ['report.js'] })
   })
 
   it('テンプレート一式の側に書かれたテンプレートの指定は採らない', () => {
