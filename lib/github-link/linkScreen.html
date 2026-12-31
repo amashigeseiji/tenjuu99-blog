@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GitHub につなぐ</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; font-family: system-ui, sans-serif; line-height: 1.7; color: #222; background: #f6f6f4; }
+    main { width: min(34rem, 100% - 2rem); padding: 2rem; background: #fff; border: 1px solid #ddd; border-radius: 8px; }
+    h1 { margin: 0 0 1rem; font-size: 1.3rem; }
+    p { margin: 0 0 1rem; }
+    button, .link-button { display: inline-block; padding: .6rem 1.2rem; font: inherit; color: #fff; background: #24292f; border: 0; border-radius: 6px; cursor: pointer; text-decoration: none; }
+    button:focus-visible, .link-button:focus-visible { outline: 3px solid #7aa7e0; outline-offset: 2px; }
+    #linkCode { display: block; margin: 0 0 1rem; padding: .8rem; font: 600 1.8rem/1.2 ui-monospace, monospace; letter-spacing: .15em; text-align: center; background: #f0f0ee; border-radius: 6px; user-select: all; }
+    #linkUnreachable { white-space: pre-line; padding: .8rem; background: #fff6e5; border: 1px solid #e8c98a; border-radius: 6px; }
+    #linkWaiting { color: #555; }
+    [hidden] { display: none !important; }
+  </style>
+  <script type="module">
+    import { initLinkScreen } from '/github-link/linkScreen.js'
+    const place = (id) => document.getElementById(id)
+    initLinkScreen({
+      places: {
+        start: place('linkStart'), retry: place('linkRetry'), section: place('linkCodeSection'), code: place('linkCode'),
+        entry: place('linkEntry'), waiting: place('linkWaiting'), result: place('linkResult'),
+        unreachable: place('linkUnreachable'), back: place('linkBack'),
+      },
+      location: window.location,
+    })
+  </script>
+</head>
+<body>
+  <main>
+    <h1>GitHub につなぐ</h1>
+    <p id="linkLead">いまは GitHub に届けません。このブログは、公開やテンプレートの取り寄せに GitHub を使います。下のボタンから GitHub につないでください。</p>
+    <button type="button" id="linkStart">GitHub につなぐ</button>
+    <section id="linkCodeSection" aria-live="polite" hidden>
+      <p>GitHub の画面を開き、次のコードを入れて、許可してください。</p>
+      <code id="linkCode" hidden></code>
+      <p><a id="linkEntry" class="link-button" target="_blank" rel="noopener" hidden>GitHub の画面を開く</a></p>
+    </section>
+    <p id="linkWaiting" role="status" hidden></p>
+    <p id="linkResult" role="status" hidden></p>
+    <p id="linkUnreachable" role="status" hidden></p>
+    <button type="button" id="linkRetry" hidden>もう一度つなぐ</button>
+    <p><a id="linkBack" class="link-button" hidden>編集画面に戻る</a></p>
+  </main>
+</body>
+</html>

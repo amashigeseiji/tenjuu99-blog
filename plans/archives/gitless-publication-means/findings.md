@@ -74,7 +74,7 @@
 
 ### F-05: 非公開で記事の除去と画像の除去が別々の反映になる
 **状態:** 未処理
-**戻し先:** /tdd-refactor（診断の依頼）
+**戻し先:** plans/publication-means-selection/publishing-concept.md の problem に合流（/tdd-refactor での診断は plans/publication-means-selection/publishing-concept-history.md §15.1 頑健性、2026-08-28）
 **出どころ:** 利用インタビュー
 **解釈・原因の仮説:** unpublish ハンドラは記事の除去（`unpublish`）と 画像公開同期器 による画像の除去を順に呼び、`means.remove` が二回走る。git 手段でも一回ごとに commit + push するので同じく二コミットになる（既存挙動、手段非依存）。公開側は 公開対象コレクター が記事＋画像を一度の反映にまとめるのに対し、非公開側は除去の単位が 公開対象 になっていない非対称。
 **推奨される対応:** 除去の単位を 公開対象 に揃える構造の診断。振る舞い（コミット数）が変わるので、診断の結果プラン化するなら振る舞い変更として扱う。
@@ -116,7 +116,7 @@
 
 ### F-11: observations の持ち越し（構造）
 **状態:** 未処理
-**戻し先:** /tdd-refactor（診断の依頼）
+**戻し先:** plans/publication-means-selection/publishing-concept.md の problem に合流（/tdd-refactor での診断は plans/publication-means-selection/publishing-concept-history.md §15.1、2026-08-28）
 **出どころ:** observations.md / review.md
 **解釈・原因の仮説:** (1) エンドポイント呼び出しごとに手段を組み立て直し GitHub API を 3 回呼ぶ（プロセス内キャッシュ無し）。(2) `judge` と `createGitLineageOf` の判定規則の重複（git 手段の書き換えは再節合）。(3) editor 9 ハンドラの `{ ...config.publish, cwd: rootDir }` の同型。
 **推奨される対応:** 診断を依頼。F-05 と同じ診断で見てよい。

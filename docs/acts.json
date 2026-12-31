@@ -179,6 +179,14 @@
       "context": "editor",
       "witness": { "acceptance": ["tests/acceptance/external-template.spec.ts#US-01: 別の人が管理するテンプレートを、原稿と混ぜずに使う"] },
       "settled": { "date": "2026-12-31", "project": "external-template", "devices": ["テンプレート取り寄せ器", "置き場読み取り口"], "unitTests": ["tests/ssg-core/templateSetFetcher.test.js#テンプレート取り寄せ器は、置き場に届かないとき、止まらずに、取り寄せ状態を届かない理由つきで返せる", "tests/ssg-core/templateSetFetcher.test.js#テンプレート取り寄せ器は、取り寄せ状態から、開くこと・ビルドすることを止めるべきかを答えられる", "tests/ssg-core/templateSourceReader.test.js#置き場読み取り口は、読めなかったわけを、届かない理由の種類として伝えられる"] }
+    },
+    {
+      "id": "act-0025",
+      "actor": "作成者",
+      "claim": "トークンを自分で作ったり置いたりせずに、アプリの中の操作だけで、GitHub に届く状態にできる",
+      "context": "github-link",
+      "witness": { "acceptance": ["tests/acceptance/credential-setup.spec.ts#US-01: トークンを知らずに、アプリの中の操作だけで GitHub に届く状態にする"] },
+      "settled": { "date": "2026-12-31", "project": "credential-setup", "devices": ["つなぐ画面", "認可フロー", "GitHub 認可クライアント", "つなぐ画面エンドポイント", "つながりチェッカー", "起動モード判定器", "スタンバイサーバー", "認証情報ストア", "つながり状態エンドポイント", "つながり通知"], "unitTests": ["tests/github-link/linkScreen.test.js#つなぐ画面は、接続コードと GitHub の画面への入口を示せる", "tests/github-link/linkScreen.test.js#つなぐ画面は、つないだ結果（つながった・許可されなかった・時間切れ）を示せる", "tests/github-link/linkScreen.test.js#つなぐ画面は、届かなかった先とその理由を示せる", "tests/github-link/linkScreenEndpoint.test.js#つなぐ画面エンドポイントは、認可フローの開始と進み具合の問い合わせに答えられる", "tests/github-link/linkScreenEndpoint.test.js#つなぐ画面エンドポイントは、コンテンツルートに結びつけて組み立てられる", "tests/github-link/authorizationFlow.test.js#認可フローは、接続コードを得られる", "tests/github-link/authorizationFlow.test.js#認可フローは、許可の結果を見届けて、認証情報を手元に置ける", "tests/github-link/gitHubAuthorizationClient.test.js#GitHub 認可クライアントは、接続コードを発行してもらえる", "tests/github-link/gitHubAuthorizationClient.test.js#GitHub 認可クライアントは、許可の結果を問い合わせられる", "tests/publishing/credentialStore.test.js#認証情報ストアは、認証情報を手元だけの置き場所に置ける", "tests/github-link/linkChecker.test.js#つながりチェッカーは、GitHub とのつながりの状態を導ける", "tests/github-link/linkChecker.test.js#つながりチェッカーは、届く先ごとに、届くかどうかを理由つきで確かめられる", "tests/github-link/startupModeResolver.test.js#起動モード判定器は、認証情報が理由で開けないとき、つなぐ画面だけを出すと決められる", "tests/github-link/standbyServer.test.js#スタンバイサーバーは、編集画面の代わりに、つなぐ画面を出せる", "tests/github-link/standbyServer.test.js#スタンバイサーバーは、つながったら、コンテンツルートを開き直せる", "tests/editor/linkStateEndpoint.test.js#つながり状態エンドポイントは、GitHub とのつながりの状態を編集画面に答えられる", "tests/editor/linkNotice.test.js#つながり通知は、つながっていない・通らなくなったとき、つなぐ画面への入口を示せる"] }
     }
   ]
 }

@@ -21,10 +21,6 @@ describe('テンプレート状態表示は、取り寄せ状態と届かない�
     assert.match(text, /テンプレートを取り寄せられないため、開けませんでした/)
   })
 
-  it('認証情報が理由のときは、認証情報を用意・確認して開き直すよう促す', () => {
-    assert.match(noticeFor({ state: 'none', reason: 'noCredential' }), /認証情報を用意してから開き直してください/)
-    assert.match(noticeFor({ state: 'none', reason: 'unauthorized' }), /認証情報を確かめてから開き直してください/)
-  })
 
   it('届かない理由ごとに、別の言葉で理由を示す', () => {
     const texts = REASONS.map(reason => noticeFor({ state: 'none', reason }))
@@ -63,6 +59,22 @@ describe('テンプレート状態表示は、取り寄せ状態と届かない�
       await initTemplateSetAvailabilityNotice({ el, fetch })
       assert.strictEqual(el.textContent, '')
       assert.strictEqual(el.hidden, true)
+    }
+  })
+})
+
+describe('テンプレート状態表示は、認証情報が理由のとき、つなげば解けると伝えられる', () => {
+  it('認証情報が無いときは、GitHub につなげば最新のテンプレートを取り寄せられると伝える', () => {
+    assert.match(noticeFor({ state: 'previous', reason: 'noCredential' }), /GitHub につなぐと、最新のテンプレートを取り寄せられます/)
+  })
+
+  it('認証情報が通らないときは、GitHub につなぎ直せば最新のテンプレートを取り寄せられると伝える', () => {
+    assert.match(noticeFor({ state: 'previous', reason: 'unauthorized' }), /GitHub につなぎ直すと、最新のテンプレートを取り寄せられます/)
+  })
+
+  it('作成者が自分で開き直すことは求めない', () => {
+    for (const reason of ['noCredential', 'unauthorized']) {
+      assert.doesNotMatch(noticeFor({ state: 'previous', reason }), /開き直して/)
     }
   })
 })

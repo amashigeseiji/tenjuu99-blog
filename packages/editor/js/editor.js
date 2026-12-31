@@ -23,6 +23,7 @@ import { initImageMove } from './imageMoveUI.js'
 import { initImageDeclaration } from './imageDeclarationUI.js'
 import { initInlineFileNameEdit } from './inlineFileNameEditUI.js'
 import { initTemplateSetAvailabilityNotice } from './templateSetAvailabilityNotice.js'
+import { initLinkNotice } from './linkNotice.js'
 
 const bootstrap = async () => {
   // ── DOM 要素の取得 ──────────────────────────────────────────────
@@ -52,8 +53,21 @@ const bootstrap = async () => {
   })
   const renderPreview = createPreviewRenderer(previewEl)
   const setFeedback = (message) => { if (feedbackEl) feedbackEl.textContent = message }
+  /** いまの内容をすぐ保存する。自動保存の配線が済むまでは、保存するものが無い */
+  let saveNow = async () => true
   // テンプレートの置き場に届かなかったときだけ、その旨と理由を示す（待たない: 書き始める妨げにしない）
   initTemplateSetAvailabilityNotice({ el: document.querySelector('#templateSetAvailabilityNotice') })
+  // GitHub につながっていない・通らなくなったときだけ、つなぐ画面への入口を示す（待たない）
+  // つなぐ画面へ進むと編集画面を離れるので、その前に書きかけを保存する。戻り先は、押した時点で開いている場所
+  initLinkNotice({
+    el: document.querySelector('#linkNotice'),
+    returnTo: () => location.pathname + location.search,
+    beforeLeave: async () => {
+      const saved = await saveNow()
+      if (!saved) setFeedback('書きかけを保存できなかったため、つなぐ画面へ進みませんでした。もう一度お試しください。')
+      return saved
+    },
+  })
   const execute = createOperationExecutor(setFeedback)
 
   // ── 装置間の接続 ────────────────────────────────────────────────
@@ -372,7 +386,12 @@ const bootstrap = async () => {
     onSaved: (filename) => statusView.refresh(filename),
   })
   const debouncedUpdate = initAutoPreview(textarea, updatePreview, 500)
-  initAutoSave(textarea, autoSave, 500)
+  const debouncedSave = initAutoSave(textarea, autoSave, 500)
+  /** 予約中の自動保存を待たずに、いまの内容を保存する（編集画面を離れる前に使う） */
+  saveNow = () => {
+    debouncedSave.cancel()
+    return autoSave()
+  }
   initDropReceiver(textarea, () => inputFileName.value, updatePreview, () => debouncedUpdate.cancel())
 
   // ── 初期化 ──────────────────────────────────────────────────────

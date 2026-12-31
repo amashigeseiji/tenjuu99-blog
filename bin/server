@@ -1,26 +1,66 @@
 #!/usr/bin/env node
 
-import { templateSetAvailability } from '../lib/config.js'
-import { shouldStop } from '../lib/templateSetFetcher.js'
+import config, { templateSetAvailability } from '../lib/config.js'
+import { resolveStartupMode } from '../lib/github-link/startupModeResolver.js'
 import { noticeFor } from '../packages/editor/js/templateSetAvailabilityNotice.js'
 
-// テンプレートの置き場に届かず、前に取り寄せた一式も無いときは、開かずに止まる。
-// 止まる理由は作成者の言葉で、最後の出力として残す（アプリの起動失敗の画面はサーバーの直近の出力を見せる）。
-// 前に取り寄せた一式があるときは止まらない（エディタの画面に理由が出る）。
-if (shouldStop('open', templateSetAvailability)) {
+const port = process.env.PORT || 8000
+const mode = resolveStartupMode(templateSetAvailability)
+
+// テンプレートの置き場に届かず、前に取り寄せた一式も無いときは、コンテンツルートを開けない。
+// 前に取り寄せた一式があるときは開く（エディタの画面に理由が出る）。
+if (mode === 'stop') {
+  // 通信できない・置き場が見つからない等: 開かずに止まる。
+  // 止まる理由は作成者の言葉で、最後の出力として残す（アプリの起動失敗の画面はサーバーの直近の出力を見せる）。
   console.error(noticeFor(templateSetAvailability))
   process.exit(1)
 }
 
-const { default: server } = await import('../lib/server.js')
-const { default: generate } = await import('../lib/generate.js')
+if (mode === 'linkOnly') {
+  // 認証情報が理由のとき: 止まらずに、編集画面の代わりにつなぐ画面だけを出す。つながったら開き直す。
+  console.log('GitHub に届くための認証情報が無い・通らないため、テンプレートを取り寄せられません。編集画面の代わりに、GitHub につなぐ画面を出します')
+  const { createContentRootLinkEndpoint } = await import('../lib/github-link/linkScreenEndpoint.js')
+  const { serveLinkScreen, reopenContentRoot } = await import('../lib/github-link/standbyServer.js')
 
-generate()
-const httpServer = server().listen(process.env.PORT || 8000)
+  const shutdown = () => process.exit(0)
+  const standby = serveLinkScreen({
+    endpoint: createContentRootLinkEndpoint({ contentRoot: process.cwd(), siteConfig: config }),
+    reopen: () => {
+      // ここから先の止める合図は、開き直した側へ取り次ぐ
+      process.off('SIGINT', shutdown)
+      process.off('SIGTERM', shutdown)
+      console.log('GitHub につながりました。コンテンツルートを開き直します')
+      reopenContentRoot()
+    },
+  })
+  standby.listen(port)
+  process.on('SIGINT', shutdown)
+  process.on('SIGTERM', shutdown)
+} else {
+  const { default: server } = await import('../lib/server.js')
+  const { default: generate } = await import('../lib/generate.js')
 
-const shutdown = () => {
-  httpServer.close(() => process.exit(0))
-  setTimeout(() => process.exit(0), 15000).unref()
+  // ビルドが配り終わってから待ち受ける（つないだあとの開き直しで、配り終わる前の編集画面を開かせない）
+  await generate()
+  const shutdown = () => {
+    httpServer.close(() => process.exit(0))
+    setTimeout(() => process.exit(0), 15000).unref()
+  }
+  const httpServer = server({
+    // 前に取り寄せたテンプレートで開いているときに GitHub につながったら、開き直して最新を取り寄せる
+    reopen: () => {
+      // ここから先の止める合図は、開き直した側へ取り次ぐ
+      process.off('SIGINT', shutdown)
+      process.off('SIGTERM', shutdown)
+      console.log('GitHub につながりました。最新のテンプレートを取り寄せるため、コンテンツルートを開き直します')
+      // 入口を空けてから開き直す
+      httpServer.close(async () => {
+        const { reopenContentRoot } = await import('../lib/github-link/standbyServer.js')
+        reopenContentRoot()
+      })
+      httpServer.closeAllConnections()
+    },
+  }).listen(port)
+  process.on('SIGINT', shutdown)
+  process.on('SIGTERM', shutdown)
 }
-process.on('SIGINT', shutdown)
-process.on('SIGTERM', shutdown)

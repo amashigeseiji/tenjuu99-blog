@@ -625,6 +625,10 @@ form select {
 #templateSetAvailabilityNotice {
   color: #ffb0b0;
 }
+#linkNotice {
+  color: #ffd27a;
+  margin-right: 1em;
+}
 .footer-right {
   margin-left: auto;
   padding-right: 8px;

@@ -38,7 +38,7 @@ let server: ChildProcess
 let fakeGitHub: http.Server
 let lookCalls: Array<{ method: string, path: string }>
 /** テンプレートの置き場に届かない状況（null なら届く）。offline: 通信できない／unauthorized: 認証が通らない */
-let lookFailure: null | 'offline' | 'unauthorized' = null
+let lookFailure: null | 'offline' | 'unauthorized' | 'notFound' = null
 
 const git = (args: string, cwd: string) => execSync(`git ${args}`, { cwd, stdio: 'pipe' }).toString()
 const initClone = (origin: string, dir: string, name: string) => {
@@ -207,6 +207,11 @@ test.beforeAll(async () => {
       res.end(JSON.stringify({ message: 'Bad credentials' }))
       return
     }
+    if (target === look && lookFailure === 'notFound') {
+      res.writeHead(404, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ message: 'Not Found' }))
+      return
+    }
     const response = await target.fetch(`http://127.0.0.1:${GITHUB_PORT}${req.url}`, { method: req.method, headers: req.headers as any, body })
     res.writeHead(response.status, { 'content-type': 'application/json' })
     res.end(await response.text())
@@ -355,11 +360,12 @@ test.describe('US-01: 別の人が管理するテンプレートを、原稿と�
     const filename = 'external-template-s5.md'
     const before = fs.readFileSync(authorSrc('pages', filename), 'utf-8')
     try {
-      // Given: テンプレートの置き場の認証が通らず、前に取り寄せた一式も無い（初めて開くのと同じ）
+      // Given: テンプレートの置き場が見つからず、前に取り寄せた一式も無い（初めて開くのと同じ）
+      //        （認証情報が理由のときは、止まらずに GitHub につなぐ画面が出る。そちらは credential-setup.spec.ts が確かめる）
       await closeContentRoot()
       fs.rmSync(templateSetDir, { recursive: true, force: true })
       fs.rmSync(`${templateSetDir}.version.json`, { force: true })
-      lookFailure = 'unauthorized'
+      lookFailure = 'notFound'
 
       // When: コンテンツルートを開く
       const opened = spawn(process.execPath, [path.join(repoRoot, 'bin', 'server')], {
@@ -377,9 +383,8 @@ test.describe('US-01: 別の人が管理するテンプレートを、原稿と�
       expect(exitCode).not.toBe(0)
       const lastLine = output.trim().split('\n').pop() ?? ''
       expect(lastLine).toContain('テンプレートを取り寄せられないため、開けませんでした')
-      expect(lastLine).toContain('認証情報が通りませんでした')
-      expect(lastLine).toContain('開き直してください')
-      expect(lastLine).not.toMatch(/Error|Bad credentials|401/)
+      expect(lastLine).toContain('テンプレートの置き場が見つかりませんでした')
+      expect(lastLine).not.toMatch(/Error|Not Found|404/)
       // And: 原稿は失われていない
       expect(fs.readFileSync(authorSrc('pages', filename), 'utf-8')).toBe(before)
       expect(templateFilesInAuthorSrc()).toEqual([])

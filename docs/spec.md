@@ -14,6 +14,7 @@
 | 開発サーバー（dev-server） | [spec/dev-server.md](spec/dev-server.md) — 起動・監視・静的配信のルーティング |
 | エディタ（editor） | [spec/editor.md](spec/editor.md) |
 | 公開（publishing） | [spec/publishing.md](spec/publishing.md) |
+| GitHub とのつながり（github-link） | [spec/github-link.md](spec/github-link.md) — GitHub につなぐ・つながりの状態 |
 | ネイティブシェル（native-shell） | [spec/native-shell.md](spec/native-shell.md) |
 | アプリバンドル配布（app-bundle） | [spec/app-bundle.md](spec/app-bundle.md) |
 
