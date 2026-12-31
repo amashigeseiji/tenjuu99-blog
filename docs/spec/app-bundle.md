@@ -20,7 +20,7 @@
 
 配布物組み立て器はビルド時に `.app` を組み立てる。同梱対象とその配置先（`entries`）、配布先で意味を持つように張り替えるシンボリックリンク（`symlinks`）はバンドルマニフェスト（JSON）にコード外で宣言され、配置マッピング解決器がそれをビルド成果物（同梱用 Node バイナリ・本番依存のみの `node_modules`・`lib/`・`packages/` 等）の実パスに解決し、バンドル書き出し器が対応表どおりにコピーする。シンボリックリンクは実体化せずそのままコピーし、npm の自己参照リンク（`@tenjuu99/blog` 自身への依存）は `.app` 内で完結する相対リンク（`Contents/Resources/app/node_modules/@tenjuu99/blog → ../..`）に張り替える。
 
-`.app` の中身は、`Contents/MacOS/App`（ネイティブアプリシェル）、`Contents/Resources/node/bin/node`（同梱 Node）、`Contents/Resources/app/`（`index.js`・`lib/`・`packages/`・`package.json`・`node_modules/`・`bin/server`・同梱モジュール解決器の登録スクリプト）。ローカルでの組み立ては `node scripts/app-bundle/build-local.js` で、`dist-app/Hangi.app` に出力される。依存の取得とアプリ本体のビルドまで含めた一連は `sh scripts/app-bundle/build-app.sh`（配布物ビルド手順）。組み立てのとき、配布物に `Contents/Resources/build-info.json`（アプリのバージョン・ソースフォルダの場所・コマンドの探し場所）を書き込む。
+`.app` の中身は、`Contents/MacOS/App`（ネイティブアプリシェル）、`Contents/Resources/node/bin/node`（同梱 Node）、`Contents/Resources/AppIcon.icns`（アプリのアイコン。`Info.plist` の `CFBundleIconFile` が名指しする）、`Contents/Resources/app/`（`index.js`・`lib/`・`packages/`・`package.json`・`node_modules/`・`bin/server`・同梱モジュール解決器の登録スクリプト）。ローカルでの組み立ては `node scripts/app-bundle/build-local.js` で、`dist-app/Hangi.app` に出力される。依存の取得とアプリ本体のビルドまで含めた一連は `sh scripts/app-bundle/build-app.sh`（配布物ビルド手順）。アイコンは元の絵（`native/AppBundleResources/AppIcon.svg`）から `node scripts/app-bundle/build-icon.js` で作り直し、できた `AppIcon.icns` をリポジトリに入れておく（配布物ビルド手順はアイコンを作り直さない）。組み立てのとき、配布物に `Contents/Resources/build-info.json`（アプリのバージョン・ソースフォルダの場所・コマンドの探し場所）を書き込む。
 
 ## アプリ更新
 

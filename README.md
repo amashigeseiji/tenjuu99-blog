@@ -32,6 +32,15 @@ npx server
 - パッケージシステムによる機能拡張
   - **category パッケージ**: 階層型カテゴリーの自動ページ生成、複数カテゴリーシステムのサポート
 
+## Mac アプリ「Hangi」
+
+`@tenjuu99/blog` は、Mac アプリとしても使えます。アプリの名前は Hangi（版木）です。
+開発サーバーと編集画面を、ひとつの Mac のウィンドウとして開きます。
+
+インストールの手順は [docs/install-mac-app.md](docs/install-mac-app.md) をご覧ください。
+
+npm のパッケージ名は `@tenjuu99/blog` のままです。Hangi は Mac アプリの名前です。
+
 ## システム要件
 
 - Node.js >= 21.7

@@ -2,6 +2,7 @@
   "entries": [
     { "src": "swiftBuild/App", "dest": "Contents/MacOS/App" },
     { "src": "appShell/Info.plist", "dest": "Contents/Info.plist" },
+    { "src": "appShell/AppIcon.icns", "dest": "Contents/Resources/AppIcon.icns" },
     { "src": "vendoredNode/bin/node", "dest": "Contents/Resources/node/bin/node" },
     { "src": "repo/index.js", "dest": "Contents/Resources/app/index.js" },
     { "src": "repo/lib", "dest": "Contents/Resources/app/lib" },
