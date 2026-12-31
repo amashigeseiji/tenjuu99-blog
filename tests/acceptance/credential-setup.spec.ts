@@ -6,6 +6,7 @@ import * as http from 'node:http'
 import { execSync, spawn, type ChildProcess } from 'node:child_process'
 // @ts-ignore — JS のテスト用フィクスチャ（型定義なし）
 import { createFakeGitHub } from '../publishing/fixtures/fakeGitHub.js'
+import { previewHtml } from '../editor/fixtures/previewContent.js'
 
 // 出典: plans/credential-setup/user-story.md（2026-12-31）
 //
@@ -150,7 +151,7 @@ async function publish(page: Page) {
   await expect(page.locator('#operationFeedback')).toHaveText('公開しました')
   await expect(page.locator('#publicationStatus')).toHaveAttribute('data-status', 'published')
 }
-const previewOf = async (page: Page) => (await page.locator('#previewContent iframe').getAttribute('srcdoc')) ?? ''
+const previewOf = (page: Page) => previewHtml(page)
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('sidebar-is-open', 'true'))
