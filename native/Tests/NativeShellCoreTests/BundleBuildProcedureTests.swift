@@ -12,7 +12,7 @@ func testBundleBuildProcedure(_ t: TestCase) {
   try? FileManager.default.createDirectory(
     at: script.deletingLastPathComponent(), withIntermediateDirectories: true)
 
-  try? "echo building; mkdir -p dist-app/tenjuu99-blog.app\n".write(
+  try? "echo building; mkdir -p dist-app/Hangi.app\n".write(
     to: script, atomically: true, encoding: .utf8)
   var output = ""
   do {

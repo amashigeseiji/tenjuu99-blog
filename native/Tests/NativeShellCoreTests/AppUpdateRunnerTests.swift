@@ -7,7 +7,7 @@ private struct StepError: Error {}
 func testAppUpdateRunner(_ t: TestCase) {
   // 始めると利用者のものや動いているアプリを書き換えてしまう置き方のときは、始める前に理由を返す
   let source = URL(fileURLWithPath: "/Users/someone/tenjuu99-blog")
-  let installed = URL(fileURLWithPath: "/Applications/tenjuu99-blog.app")
+  let installed = URL(fileURLWithPath: "/Applications/Hangi.app")
   t.expect(
     AppUpdateRunner.blockingReason(
       sourceFolder: source, contentRoot: URL(fileURLWithPath: "/Users/someone/my-blog"),
