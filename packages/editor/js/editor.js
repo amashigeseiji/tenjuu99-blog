@@ -81,6 +81,8 @@ const bootstrap = async () => {
     return fields
   }
   const updatePreview = () => renderPreview(collectFormFields())
+  /** 記事を切り替えたときのプレビュー: 前の記事のスクリプトの状態を引き継がず、まっさらな状態から描画する */
+  const showFreshPreview = () => renderPreview(collectFormFields(), { fresh: true })
 
   // 記事のインプレース読み込み: turbolink によるページ全体の差し替えではなく、
   // エディタ状態をその場で更新することでちらつきを防ぐ
@@ -99,7 +101,7 @@ const bootstrap = async () => {
     textarea.value = article.content
     setCurrentFile(article.filename)
     if (article.exists) {
-      updatePreview()
+      showFreshPreview()
       statusView.refresh(target)
     }
   }
@@ -236,7 +238,7 @@ const bootstrap = async () => {
       textarea.value = content
       setCurrentFile(filename)
       navigator.declareTarget({ type: 'article', path: filename })
-      updatePreview()
+      showFreshPreview()
       statusView.refresh(filename)
       refreshSidebar()
     },

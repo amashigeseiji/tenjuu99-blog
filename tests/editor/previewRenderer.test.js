@@ -2,22 +2,41 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert'
 import { createPreviewRenderer } from '../../packages/editor/js/previewRenderer.js'
 
+/**
+ * プレビュー領域の代役。iframe は、中の文書への書き込み（open → write → close）と
+ * 属性の設定を記録する。
+ */
 const makeFakePreviewEl = () => {
   let iframe = null
+  const created = []
   const makeIframe = () => {
     const attrs = {}
-    return { attrs, setAttribute(k, v) { attrs[k] = v } }
+    const calls = []
+    const el = {
+      attrs,
+      calls,
+      setAttribute(k, v) { attrs[k] = v },
+      contentDocument: {
+        open() { calls.push('open') },
+        write(html) { calls.push(['write', html]) },
+        close() { calls.push('close') },
+      },
+      remove() { if (iframe === el) iframe = null; el.removed = true },
+    }
+    created.push(el)
+    return el
   }
   return {
     querySelector: () => iframe,
     appendChild(el) { iframe = el },
     ownerDocument: { createElement: () => makeIframe() },
     get iframe() { return iframe },
+    created,
   }
 }
 
 describe('プレビュー描画器 は 編集中の内容から描画結果を取得してプレビュー領域に反映できる', () => {
-  it('初回は sandbox 付き iframe が作られ、描画結果が srcdoc に入る', async () => {
+  it('初回は sandbox 付き iframe が作られ、描画結果が中の文書に書き込まれる', async () => {
     const previewEl = makeFakePreviewEl()
     let captured
     const fetchFn = async (url, opts) => {
@@ -28,19 +47,37 @@ describe('プレビュー描画器 は 編集中の内容から描画結果を�
     await renderPreview({ inputFileName: 'a.md', content: '# hello' })
     assert.strictEqual(captured.url, '/preview')
     assert.strictEqual(captured.body.content, '# hello')
-    assert.strictEqual(previewEl.iframe.attrs.srcdoc, '<p>rendered</p>')
+    assert.deepStrictEqual(previewEl.iframe.calls, ['open', ['write', '<p>rendered</p>'], 'close'])
     assert.strictEqual(previewEl.iframe.attrs.sandbox, 'allow-same-origin allow-scripts')
   })
 
-  it('2回目以降は既存の iframe の srcdoc が差し替えられる', async () => {
+  it('2回目以降は iframe を読み込みなおさず、同じ iframe の中の文書が書き換えられる', async () => {
+    // iframe の読み込みなおし（srcdoc の差し替え・作りなおし）は、WebKit で編集欄の取り消し履歴を消す
     const previewEl = makeFakePreviewEl()
-    const fetchFn = async () => ({ ok: true, json: async () => ({ preview: '<p>v2</p>' }) })
+    let n = 0
+    const fetchFn = async () => ({ ok: true, json: async () => ({ preview: `<p>v${++n}</p>` }) })
     const renderPreview = createPreviewRenderer(previewEl, { fetchFn })
     await renderPreview({})
     const first = previewEl.iframe
     await renderPreview({})
     assert.strictEqual(previewEl.iframe, first)
-    assert.strictEqual(first.attrs.srcdoc, '<p>v2</p>')
+    assert.strictEqual(previewEl.created.length, 1)
+    assert.deepStrictEqual(first.calls.slice(3), ['open', ['write', '<p>v2</p>'], 'close'])
+    assert.ok(!('srcdoc' in first.attrs))
+  })
+
+  it('fresh を指定すると、新しい iframe に描画して古い iframe と入れ替わる', async () => {
+    const previewEl = makeFakePreviewEl()
+    let n = 0
+    const fetchFn = async () => ({ ok: true, json: async () => ({ preview: `<p>v${++n}</p>` }) })
+    const renderPreview = createPreviewRenderer(previewEl, { fetchFn })
+    await renderPreview({})
+    const first = previewEl.iframe
+    await renderPreview({}, { fresh: true })
+    assert.notStrictEqual(previewEl.iframe, first)
+    assert.strictEqual(first.removed, true)
+    assert.deepStrictEqual(previewEl.iframe.calls, ['open', ['write', '<p>v2</p>'], 'close'])
+    assert.strictEqual(previewEl.iframe.attrs.sandbox, 'allow-same-origin allow-scripts')
   })
 
   it('エラー応答ではメッセージが通知され、プレビューは変更されない', async () => {

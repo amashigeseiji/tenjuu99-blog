@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { previewHtml } from '../editor/fixtures/previewContent.js'
 
 // ─── US-01: テキスト入力中にプレビューをボタン操作なしで確認できる ───────────────────
 
@@ -19,8 +20,7 @@ test.describe('US-01: テキスト入力中にプレビューをボタン操作�
     await previewResponsePromise
 
     // Then: プレビューペインが更新され、入力内容が反映される（previewボタンは押していない）
-    const srcdoc = await page.locator('#previewContent iframe').getAttribute('srcdoc')
-    expect(srcdoc).toContain(uniqueMarker)
+    await expect.poll(() => previewHtml(page)).toContain(uniqueMarker)
   })
 
   test('シナリオ 2: 連続入力中はプレビューが更新されず、入力が止まってから更新される', async ({ page }) => {
@@ -92,7 +92,6 @@ test.describe('US-02: 画像挿入後にプレビューでその場で確認で�
 
     // Then: アップロード後にプレビューが即時更新される（debounce を経由しない）
     await previewResponsePromise
-    const srcdoc = await page.locator('#previewContent iframe').getAttribute('srcdoc')
-    expect(srcdoc).toContain(droppedImageUrl)
+    await expect.poll(() => previewHtml(page)).toContain(droppedImageUrl)
   })
 })

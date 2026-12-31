@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import { previewHtml } from '../editor/fixtures/previewContent.js'
 
 // ファイルシステムを共有するためシリアル実行する
 test.describe.configure({ mode: 'serial' })
@@ -230,11 +231,9 @@ test.describe('US-03: プレビューを確認しながら書く', () => {
       // Then: プレビューペインに最新の内容が反映される
       await previewResponsePromise
       // waitForResponse は HTTP レスポンス受信を知らせるが、
-      // JS の response.json() 解析と setAttribute('srcdoc') は非同期のため
-      // toHaveAttribute のリトライで確実に確認する
-      await expect(page.locator('#previewContent iframe')).toHaveAttribute(
-        'srcdoc', new RegExp(uniqueMarker), { timeout: 5000 }
-      )
+      // JS の response.json() 解析とプレビューへの書き込みは非同期のため
+      // リトライで確実に確認する
+      await expect.poll(() => previewHtml(page), { timeout: 5000 }).toContain(uniqueMarker)
     } finally {
       // 元の内容に戻す（ファイルシステム直接）
       fs.writeFileSync(post1Path, originalContent)

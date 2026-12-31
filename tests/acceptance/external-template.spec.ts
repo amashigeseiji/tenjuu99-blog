@@ -6,6 +6,7 @@ import * as http from 'node:http'
 import { execSync, spawn, type ChildProcess } from 'node:child_process'
 // @ts-ignore — JS のテストフィクスチャ（bare git リポジトリを裏に持つ偽 GitHub API）
 import { createFakeGitHub } from '../publishing/fixtures/fakeGitHub.js'
+import { previewHtml } from '../editor/fixtures/previewContent.js'
 
 // 出典: plans/external-template/user-story.md（2026-12-30）
 //
@@ -134,8 +135,8 @@ async function writeAndReadPreview(page: Page, text: string) {
   )
   await page.locator('#editorTextArea').fill(text)
   await previewResponse
-  await expect(page.locator('#previewContent iframe')).toHaveAttribute('srcdoc', new RegExp(text.replace(/[#\s]/g, '').slice(0, 20)))
-  return (await page.locator('#previewContent iframe').getAttribute('srcdoc')) ?? ''
+  await expect.poll(() => previewHtml(page)).toContain(text.replace(/[#\s]/g, '').slice(0, 20))
+  return previewHtml(page)
 }
 async function pull(page: Page) {
   await page.goto(`${BASE}/editor`)
@@ -416,10 +417,10 @@ test.describe('US-01: 別の人が管理するテンプレートを、原稿と�
     await previewResponse
 
     // Then: これまでと同じ見た目（原稿と同じ場所のテンプレート）で表示される
-    const srcdoc = (await page.locator('#previewContent iframe').getAttribute('srcdoc')) ?? ''
-    expect(srcdoc).toContain('これまでどおりの見出し')
-    expect(srcdoc).toContain('<meta name="viewport"')
-    expect(srcdoc).not.toContain('<meta name="look"')
+    await expect.poll(() => previewHtml(page)).toContain('これまでどおりの見出し')
+    const preview = await previewHtml(page)
+    expect(preview).toContain('<meta name="viewport"')
+    expect(preview).not.toContain('<meta name="look"')
     const top = await request.get('/')
     expect(top.ok()).toBe(true)
     } finally {
@@ -451,8 +452,7 @@ test.describe('US-01: テキスト入力中にプレビューをボタン操作�
     await previewResponsePromise
 
     // Then: プレビューペインが更新され、入力内容が反映される（previewボタンは押していない）
-    const srcdoc = await page.locator('#previewContent iframe').getAttribute('srcdoc')
-    expect(srcdoc).toContain(uniqueMarker)
+    await expect.poll(() => previewHtml(page)).toContain(uniqueMarker)
   })
 })
 
