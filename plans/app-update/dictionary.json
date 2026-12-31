@@ -1,0 +1,70 @@
+{
+  "version": "1",
+  "contexts": [],
+  "entries": [
+    {
+      "name": "アプリのバージョン",
+      "en": "AppVersion",
+      "context": "app-bundle",
+      "domain": "application",
+      "definition": "#配布物 がどの中身で組み立てられたかを示す番号。リリースのタグ 1 つが 1 つのバージョンにあたる。",
+      "relations": [
+        { "type": "belongs_to", "target": "配布物", "note": "配布物は 1 つのアプリのバージョンを持つ" }
+      ],
+      "src": null,
+      "wip": { "status": "new", "discovered": "tdd-vocab plan" }
+    },
+    {
+      "name": "新しいバージョンの知らせ",
+      "en": "UpdateNotice",
+      "context": "app-bundle",
+      "domain": "application",
+      "definition": "使っている #アプリのバージョン より新しいバージョンが出ているときに、アプリを開いた #アプリ利用者 に示される知らせ。 #アプリ更新 を始める入口になる。新しいバージョンが無いとき・有無が分からないときは現れない。",
+      "relations": [
+        { "type": "references", "target": "アプリのバージョン", "note": "使っているバージョンと出ているバージョンを比べた結果として現れる" },
+        { "type": "references", "target": "アプリ更新", "note": "始める" },
+        { "type": "references", "target": "アプリ利用者", "context": "native-shell", "note": "知らせを読む" }
+      ],
+      "src": null,
+      "wip": { "status": "new", "discovered": "tdd-vocab plan" }
+    },
+    {
+      "name": "アプリ更新",
+      "en": "AppUpdate",
+      "context": "app-bundle",
+      "domain": "application",
+      "definition": "入っている #配布物 を、新しい #アプリのバージョン の配布物に替える行為。 #アプリ利用者 が始めると決めたときにだけ始まる。失敗したときは、それまでの配布物がそのまま残る。コンテンツルートとコンテンツルート記憶には触れない（ #既存物保護 を崩さない）。エディタの「更新する」（公開の操作）とは別物。",
+      "relations": [
+        { "type": "references", "target": "新しいバージョンの知らせ", "note": "ここから始まる" },
+        { "type": "references", "target": "配布物", "note": "替える対象" },
+        { "type": "references", "target": "アプリのバージョン", "note": "替えた先のバージョン" },
+        { "type": "references", "target": "既存物保護", "note": "崩さない" }
+      ],
+      "states": [
+        "更新中",
+        "開き直し待ち",
+        "失敗"
+      ],
+      "affordances": [
+        "始める",
+        "開き直す"
+      ],
+      "src": null,
+      "wip": { "status": "new", "discovered": "tdd-vocab plan" }
+    },
+    {
+      "name": "更新通知バー",
+      "en": "UpdateNoticeBar",
+      "context": "app-bundle",
+      "domain": "ui",
+      "definition": "#アプリウィンドウ の中で #新しいバージョンの知らせ を示し、 #アプリ更新 の操作を受ける操作ハンドル。知らせが無いときは現れない。",
+      "relations": [
+        { "type": "references", "target": "新しいバージョンの知らせ", "note": "示す" },
+        { "type": "references", "target": "アプリ更新", "note": "始める・開き直す（状態: 更新中／開き直し待ち／失敗 に応じて示す内容と受ける操作が変わる）" },
+        { "type": "references", "target": "アプリウィンドウ", "context": "native-shell", "note": "置かれる場所" }
+      ],
+      "src": null,
+      "wip": { "status": "new", "discovered": "tdd-run" }
+    }
+  ]
+}
