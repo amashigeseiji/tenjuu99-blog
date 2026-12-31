@@ -136,6 +136,93 @@ describe('つなぐ画面エンドポイントは、認可フローの開始と�
   })
 })
 
+describe('つなぐ画面エンドポイントは、開き直しが要るときだけ、開き直しの頼みに応じられる', () => {
+  /** 開き直しの要否と、見届けの結果と、開き直した回数をテストから決められるエンドポイント */
+  const setupReopen = (needed) => {
+    let reopened = 0
+    const witnesses = []
+    const endpoint = createLinkScreenEndpoint({
+      obtainLinkCode: async () => issued,
+      witnessGrant: () => new Promise((resolve) => witnesses.push(resolve)),
+      verifyReach: async () => [],
+      reopener: { needed: () => needed, run: () => { reopened++ } },
+    })
+    /** つなぐ操作をして、見届けの結果が進み具合に届くまで待つ */
+    const link = async (outcome) => {
+      await endpoint.answer('POST', '/github-link/start')
+      await new Promise(resolve => setImmediate(resolve))
+      witnesses.at(-1)(outcome)
+      await new Promise(resolve => setImmediate(resolve))
+    }
+    return { endpoint, link, reopened: () => reopened }
+  }
+  const askReopen = async (endpoint) => {
+    const answer = await endpoint.answer('POST', '/github-link/reopen')
+    return { answer, json: JSON.parse(answer.body) }
+  }
+
+  it('つながっていて、開き直しが要るときは、応じると答え、答えを送り終えてから開き直す', async () => {
+    const { endpoint, link, reopened } = setupReopen(true)
+    await link('linked')
+    const { answer, json } = await askReopen(endpoint)
+    assert.strictEqual(answer.status, 202)
+    assert.deepStrictEqual(json, { reopening: true })
+    assert.strictEqual(reopened(), 0)
+    answer.afterSent()
+    assert.strictEqual(reopened(), 1)
+  })
+
+  it('続けて頼まれても、開き直すのは一度だけ', async () => {
+    const { endpoint, link, reopened } = setupReopen(true)
+    await link('linked')
+    const first = await askReopen(endpoint)
+    const second = await askReopen(endpoint)
+    assert.strictEqual(second.answer.status, 202)
+    first.answer.afterSent?.()
+    second.answer.afterSent?.()
+    assert.strictEqual(reopened(), 1)
+  })
+
+  it('開き直しが要らないときは、つながっていても、応じないと答え、開き直さない', async () => {
+    const { endpoint, link, reopened } = setupReopen(false)
+    await link('linked')
+    const { answer, json } = await askReopen(endpoint)
+    assert.strictEqual(answer.status, 200)
+    assert.deepStrictEqual(json, { reopening: false })
+    answer.afterSent?.()
+    assert.strictEqual(reopened(), 0)
+  })
+
+  it('まだつながっていないときは、開き直しが要る状態でも応じない（つなぐ前・待っているあいだ・許可されなかったあと）', async () => {
+    const { endpoint, link, reopened } = setupReopen(true)
+    const expectRefused = async () => {
+      const { answer, json } = await askReopen(endpoint)
+      assert.strictEqual(answer.status, 200)
+      assert.deepStrictEqual(json, { reopening: false })
+      answer.afterSent?.()
+      assert.strictEqual(reopened(), 0)
+    }
+    await expectRefused()
+    await endpoint.answer('POST', '/github-link/start')
+    await expectRefused()
+    await link('denied')
+    await expectRefused()
+  })
+
+  it('開き直す手段を持たないエンドポイントは、開き直しの頼みを受け持たない', async () => {
+    const { ask } = setup()
+    assert.strictEqual(await ask('POST', '/github-link/reopen'), null)
+  })
+
+  it('コンテンツルートに結びつけて組み立てるとき、開き直す手段を渡されたら受け持ち、渡されなければ受け持たない', async () => {
+    const { createContentRootLinkEndpoint } = await import('../../lib/github-link/linkScreenEndpoint.js')
+    const options = { contentRoot: '/nowhere', siteConfig: {}, env: {}, fetch: async () => { throw new Error('通信しない') } }
+    const withReopener = createContentRootLinkEndpoint({ ...options, reopener: { needed: () => true, run: () => {} } })
+    assert.strictEqual((await withReopener.answer('POST', '/github-link/reopen')).status, 200)
+    assert.strictEqual(await createContentRootLinkEndpoint(options).answer('POST', '/github-link/reopen'), null)
+  })
+})
+
 describe('つなぐ画面エンドポイントは、コンテンツルートに結びつけて組み立てられる', () => {
   it('開始から、つながって認証情報が手元に置かれ、届く先を確かめるまでが、ひと続きで通る', async () => {
     const { default: fs } = await import('node:fs')

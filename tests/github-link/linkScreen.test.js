@@ -132,7 +132,7 @@ describe('つなぐ画面は、つないだ結果（つながった・許可さ�
   it('開いているコンテンツルートでつながったら、元の場所へ戻る入口を示す', async () => {
     const { places, assigned } = await run({
       progresses: [{ state: 'idle' }, { state: 'linked', reach: [] }],
-      reopenStatus: 404,
+      reopenStatus: 200,
       search: '?return=/editor.html',
     })
     assert.strictEqual(places.back.hidden, false)

@@ -42,12 +42,25 @@ if (mode === 'linkOnly') {
 
   // ビルドが配り終わってから待ち受ける（つないだあとの開き直しで、配り終わる前の編集画面を開かせない）
   await generate()
-  const httpServer = server().listen(port)
-
   const shutdown = () => {
     httpServer.close(() => process.exit(0))
     setTimeout(() => process.exit(0), 15000).unref()
   }
+  const httpServer = server({
+    // 前に取り寄せたテンプレートで開いているときに GitHub につながったら、開き直して最新を取り寄せる
+    reopen: () => {
+      // ここから先の止める合図は、開き直した側へ取り次ぐ
+      process.off('SIGINT', shutdown)
+      process.off('SIGTERM', shutdown)
+      console.log('GitHub につながりました。最新のテンプレートを取り寄せるため、コンテンツルートを開き直します')
+      // 入口を空けてから開き直す
+      httpServer.close(async () => {
+        const { reopenContentRoot } = await import('../lib/github-link/standbyServer.js')
+        reopenContentRoot()
+      })
+      httpServer.closeAllConnections()
+    },
+  }).listen(port)
   process.on('SIGINT', shutdown)
   process.on('SIGTERM', shutdown)
 }

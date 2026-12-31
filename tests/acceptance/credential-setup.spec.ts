@@ -381,14 +381,11 @@ test.describe('US-01: トークンを知らずに、アプリの中の操作だ�
     await notice.click()
     await expect(page.getByRole('heading', { name: 'GitHub につなぐ' })).toBeVisible()
 
-    // When: 作成者がその操作をし、GitHub の画面で本人として許可して戻り、開き直す
+    // When: 作成者がその操作をし、GitHub の画面で本人として許可する
+    //（作成者は自分では開き直さない。つながったら、アプリがコンテンツルートを開き直して、編集画面に戻る）
     await linkToGitHub(page, '許可する')
-    await expect(page.getByText('GitHub につながりました')).toBeVisible({ timeout: 30000 })
-    await page.getByRole('link', { name: '編集画面に戻る' }).click()
-    await expect(page).toHaveURL(new RegExp(`/editor\\?md=${filename}`))
-    await closeContentRoot()
-    await openContentRoot(linkedRoot, 'editor')
-    await openArticle(page, filename)
+    await expect(page).toHaveURL(new RegExp(`/editor\\?md=${filename}`), { timeout: 90000 })
+    await page.waitForSelector('#previewContent iframe', { timeout: 90000 })
 
     // Then: 最新のテンプレートで表示され、知らせは出ない
     await expect.poll(() => previewOf(page)).toContain('<meta name="look" content="v2">')
