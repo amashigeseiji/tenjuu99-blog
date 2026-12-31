@@ -53,6 +53,20 @@ func testBundleBuildProcedure(_ t: TestCase) {
   t.expect(timedOut, "時間切れは失敗として知らせる")
   t.expect(Date().timeIntervalSince(startedAt) < 10, "時間切れのあと、手順が終わるのを待ち続けない")
 
+  // 終わるよう頼んでも止まらない手順は、強制的に止める（「更新中」のまま戻らないことがない）
+  try? "trap '' TERM\nsleep 40\n".write(to: script, atomically: true, encoding: .utf8)
+  let stubbornStartedAt = Date()
+  var stubbornFailed = false
+  do {
+    try BundleBuildProcedure.run(sourceFolder: sourceFolder, timeout: 0.5, onOutput: { _ in })
+  } catch {
+    stubbornFailed = true
+  }
+  t.expect(stubbornFailed, "止まらない手順の時間切れも、失敗として知らせる")
+  t.expect(
+    Date().timeIntervalSince(stubbornStartedAt) < 20,
+    "終わるよう頼んでも止まらない手順を、待ち続けない（実際: \(Date().timeIntervalSince(stubbornStartedAt)) 秒）")
+
   // 組み立てた配布物のバージョンが、替える先のバージョンと同じかを確かめられる
   // （リリースのタグと、組み立てに使われるバージョンの表記がずれていると、更新後も知らせが出続ける）
   let resources = BundleBuildProcedure.builtBundleURL(sourceFolder: sourceFolder)

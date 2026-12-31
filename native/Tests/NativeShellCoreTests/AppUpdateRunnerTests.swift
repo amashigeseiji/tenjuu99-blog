@@ -5,6 +5,38 @@ private struct StepError: Error {}
 
 // アプリ更新進行器は、アプリ更新を「更新中」から「開き直し待ち」または「失敗」へ進められる
 func testAppUpdateRunner(_ t: TestCase) {
+  // 始めると利用者のものや動いているアプリを書き換えてしまう置き方のときは、始める前に理由を返す
+  let source = URL(fileURLWithPath: "/Users/someone/tenjuu99-blog")
+  let installed = URL(fileURLWithPath: "/Applications/tenjuu99-blog.app")
+  t.expect(
+    AppUpdateRunner.blockingReason(
+      sourceFolder: source, contentRoot: URL(fileURLWithPath: "/Users/someone/my-blog"),
+      installedBundle: installed) == nil,
+    "コンテンツルートがソースフォルダの外にあり、配布物が別の場所に入っていれば、始められる")
+  t.expect(
+    AppUpdateRunner.blockingReason(sourceFolder: source, contentRoot: nil, installedBundle: installed)
+      == nil,
+    "コンテンツルートがまだ決まっていなくても、始められる")
+  t.expect(
+    AppUpdateRunner.blockingReason(sourceFolder: source, contentRoot: source, installedBundle: installed)
+      != nil,
+    "コンテンツルートがソースフォルダそのものなら、始めない（同期が記事を書き換えてしまう）")
+  t.expect(
+    AppUpdateRunner.blockingReason(
+      sourceFolder: source, contentRoot: source.appendingPathComponent("sites/mine/"),
+      installedBundle: installed) != nil,
+    "コンテンツルートがソースフォルダの中にあれば、始めない")
+  t.expect(
+    AppUpdateRunner.blockingReason(
+      sourceFolder: source, contentRoot: URL(fileURLWithPath: "/Users/someone/tenjuu99-blog-posts"),
+      installedBundle: installed) == nil,
+    "名前の頭が同じだけの別のフォルダは、ソースフォルダの中とはみなさない")
+  t.expect(
+    AppUpdateRunner.blockingReason(
+      sourceFolder: source, contentRoot: URL(fileURLWithPath: "/Users/someone/my-blog"),
+      installedBundle: BundleBuildProcedure.builtBundleURL(sourceFolder: source)) != nil,
+    "動いている配布物が組み立ての出力先そのものなら、始めない（組み立てが動いているアプリを書き換えてしまう）")
+
   // 同期も組み立ても成功すれば、開き直し待ちになる
   var states: [AppUpdateState] = []
   var order: [String] = []

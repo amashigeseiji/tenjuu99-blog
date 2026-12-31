@@ -16,6 +16,9 @@ struct CommandResult {
 /// 外部コマンドを最後まで実行し、出力と終了コードを受け取る内部の道具。
 /// アプリ更新の装置（取得器・同期器・ビルド手順）が共通で使う。
 enum CommandRunner {
+  /// 時間切れのあと、終わるよう頼んでから強制的に止めるまでに待つ時間（秒）
+  private static let terminationGrace: TimeInterval = 3
+
   /// 読み取り用のスレッドと呼び出し元の両方から触るため、鍵をかけて読み書きする
   private final class OutputBuffer {
     private let lock = NSLock()
@@ -93,7 +96,11 @@ enum CommandRunner {
       if exited.wait(timeout: .now() + timeout) == .timedOut {
         timedOut = true
         process.terminate()
-        exited.wait()
+        // 終わるよう頼んでも止まらないコマンドは、強制的に止める（呼び出し元が戻れなくなるのを防ぐ）
+        if exited.wait(timeout: .now() + terminationGrace) == .timedOut {
+          kill(process.processIdentifier, SIGKILL)
+          exited.wait()
+        }
       }
     } else {
       exited.wait()

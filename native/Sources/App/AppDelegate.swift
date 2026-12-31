@@ -521,6 +521,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
   @objc private func startAppUpdate(_ sender: Any?) {
     guard let buildInfo, let newVersion, updateState != .updating else { return }
 
+    // 始めると利用者の記事や動いているアプリを書き換えてしまう置き方のときは、始めずに理由を示す
+    if let reason = AppUpdateRunner.blockingReason(
+      sourceFolder: URL(fileURLWithPath: buildInfo.sourceFolder),
+      contentRoot: currentContentRootURL,
+      installedBundle: Bundle.main.bundleURL)
+    {
+      let alert = NSAlert()
+      alert.messageText = "このままでは更新できません"
+      alert.informativeText = reason
+      alert.addButton(withTitle: "OK")
+      alert.runModal()
+      return
+    }
+
     let writer = DiagnosticLogWriter(directory: Self.diagnosticLogDirectory(), kind: .appUpdate)
     // ログ開始に失敗しても更新は続ける（記録なしで進む）
     try? writer.startSession()
@@ -598,7 +612,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate {
       "-c", "while kill -0 \"$0\" 2>/dev/null; do sleep 0.2; done; open \"$1\"",
       String(ProcessInfo.processInfo.processIdentifier), installedURL.path,
     ]
-    try? relauncher.run()
+    do {
+      try relauncher.run()
+    } catch {
+      // 入れ替えは済んでいるが、開き直しを頼めなかった。黙って閉じず、手で開き直すよう伝える
+      let writer = updateLogWriter
+      updateLogQueue.async { writer?.append("アプリを開き直せませんでした: \(error)\n") }
+      let alert = NSAlert()
+      alert.messageText = "新しいバージョンに入れ替えました"
+      alert.informativeText = "自動で開き直せませんでした。アプリを終了するので、もう一度開いてください。"
+      alert.addButton(withTitle: "終了")
+      alert.runModal()
+    }
     NSApp.terminate(nil)
   }
 
