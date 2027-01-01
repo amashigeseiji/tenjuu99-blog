@@ -159,6 +159,8 @@ export function getCategoryPages(categoryPath, data = allData) {
  *
  * `index: false` のページは返さない。
  * ページ側・引数側とも、カテゴリー配列の空文字などを取り除いてから比べる。
+ * 空配列を渡すと、カテゴリーに数える全ページを返す。
+ * 使える要素が1つも残らない引数（`[""]` など）には、空配列を返す。
  * @param {Array} categoryPath - カテゴリーパス（例: ["Art"]）
  * @param {Object} data - 全ページデータ（省略時は allData）
  * @returns {Array} ページデータの配列
@@ -170,6 +172,12 @@ export function getCategoryPages(categoryPath, data = allData) {
 export function getCategoryPagesRecursive(categoryPath, data = allData) {
   const pages = []
   const target = normalizeCategoryPath(categoryPath)
+
+  // 空でない引数から使える要素が1つも残らない場合（[""] など）は、どのカテゴリーも指していない。
+  // 空配列として全カテゴリーのページを返してしまわないよう、ここで打ち切る。
+  if (target.length === 0 && Array.isArray(categoryPath) && categoryPath.length > 0) {
+    return pages
+  }
 
   for (const [name, page] of Object.entries(data)) {
     if (!belongsToCategory(page)) {

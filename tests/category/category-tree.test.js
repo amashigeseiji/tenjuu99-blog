@@ -486,3 +486,27 @@ test('getCategoryPagesRecursive - 空要素を取り除いたカテゴリーパ�
     ['art/sample']
   );
 });
+
+test('getCategoryPagesRecursive - 使える要素が残らない引数では何も返さない', () => {
+  const data = {
+    'art/sample': { name: 'art/sample', category: ['Art'] },
+    'tech/sample': { name: 'tech/sample', category: ['Tech', 'Web'] }
+  };
+
+  assert.deepStrictEqual(getCategoryPagesRecursive([''], data), []);
+  assert.deepStrictEqual(getCategoryPagesRecursive([' '], data), []);
+  assert.deepStrictEqual(getCategoryPagesRecursive([null], data), []);
+});
+
+test('getCategoryPagesRecursive - 空配列の引数では全カテゴリーのページを返す', () => {
+  const data = {
+    'art/sample': { name: 'art/sample', category: ['Art'] },
+    'tech/sample': { name: 'tech/sample', category: ['Tech', 'Web'] },
+    'none': { name: 'none' }
+  };
+
+  assert.deepStrictEqual(
+    getCategoryPagesRecursive([], data).map(page => page.name),
+    ['art/sample', 'tech/sample']
+  );
+});

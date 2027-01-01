@@ -70,7 +70,7 @@
 - 取り除いた要素の前後はそのままつなげます。例: `category: ["Art", "", "Painting"]` → `Art > Painting`
 - 使える要素が1つも残らないページ（例: `category: [""]`）は、カテゴリーなしのページと同じ扱いになります。カテゴリーページは生成されません。
 - `max_depth` は、要素を取り除いた後に適用します。
-- `getCategoryPages` / `getCategoryPagesRecursive` も、同じ整え方をしたカテゴリーパスで一致を判定します。
+- `getCategoryPages` / `getCategoryPagesRecursive` も、同じ整え方をしたカテゴリーパスで一致を判定します。引数に使える要素が1つも残らない場合（例: `getCategoryPagesRecursive([""])`）は、どちらも空配列を返します。
 
 **設定オプション:**
 
