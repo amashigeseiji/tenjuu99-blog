@@ -3,7 +3,25 @@ import { allData, config } from '@tenjuu99/blog'
 let categoryTreeCache = null
 
 /**
+ * ページをカテゴリーに数えるかを判定する
+ *
+ * `category` が配列で指定されていて、かつ `index: false` でないページだけを数える。
+ * `preview: true` のページは `index: false` になるので、ここで除かれる。
+ * `index` を持たないページは数える（`false` と明示されたものだけを除く）。
+ * @param {Object} page - ページデータ
+ * @returns {boolean} カテゴリーに数えるなら true
+ */
+// @vocab: カテゴリー
+// @vocab: ページ
+// @test: tests/category/category-tree.test.js
+function belongsToCategory(page) {
+  return Array.isArray(page.category) && page.index !== false
+}
+
+/**
  * カテゴリーツリーを構築する
+ *
+ * `index: false` のページは数えない。そのページしか属さないカテゴリーはツリーに現れない。
  * @param {Object} allData - 全ページデータ
  * @param {Object} config - 設定オブジェクト
  * @returns {Object} カテゴリーツリー
@@ -24,7 +42,7 @@ export function buildCategoryTree(data = allData, conf = config) {
   const maxDepth = conf.category?.max_depth || 3
 
   for (const [name, page] of Object.entries(data)) {
-    if (!page.category || !Array.isArray(page.category)) {
+    if (!belongsToCategory(page)) {
       continue
     }
 
@@ -76,18 +94,21 @@ export function getCategoryTree() {
 
 /**
  * 特定のカテゴリーに所属するページを取得する（完全一致）
+ *
+ * `index: false` のページは返さない。
  * @param {Array} categoryPath - カテゴリーパス（例: ["Art", "Painting"]）
+ * @param {Object} data - 全ページデータ（省略時は allData）
  * @returns {Array} ページデータの配列
  */
 // @vocab: カテゴリーパス
 // @vocab: カテゴリー
 // @vocab: ページ
-// @test: tests/category/category-helper.test.js
-export function getCategoryPages(categoryPath) {
+// @test: tests/category/category-tree.test.js
+export function getCategoryPages(categoryPath, data = allData) {
   const pages = []
 
-  for (const [name, page] of Object.entries(allData)) {
-    if (!page.category || !Array.isArray(page.category)) {
+  for (const [name, page] of Object.entries(data)) {
+    if (!belongsToCategory(page)) {
       continue
     }
 
@@ -101,18 +122,21 @@ export function getCategoryPages(categoryPath) {
 
 /**
  * 特定のカテゴリーに所属するページを再帰的に取得する（サブカテゴリー含む）
+ *
+ * `index: false` のページは返さない。
  * @param {Array} categoryPath - カテゴリーパス（例: ["Art"]）
+ * @param {Object} data - 全ページデータ（省略時は allData）
  * @returns {Array} ページデータの配列
  */
 // @vocab: サブカテゴリー
 // @vocab: カテゴリーパス
 // @vocab: ページ
-// @test: tests/category/category-helper.test.js
-export function getCategoryPagesRecursive(categoryPath) {
+// @test: tests/category/category-tree.test.js
+export function getCategoryPagesRecursive(categoryPath, data = allData) {
   const pages = []
 
-  for (const [name, page] of Object.entries(allData)) {
-    if (!page.category || !Array.isArray(page.category)) {
+  for (const [name, page] of Object.entries(data)) {
+    if (!belongsToCategory(page)) {
       continue
     }
 
