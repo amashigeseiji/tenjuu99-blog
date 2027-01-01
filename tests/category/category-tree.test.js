@@ -297,3 +297,69 @@ test('buildCategoryTree - url_prefix とスペース変換を組み合わせ', (
   assert.strictEqual(result['/contemporary-art'], undefined);
   assert.strictEqual(result['/wf/book-list/contemporary art'], undefined);
 });
+
+// ========================================
+// index: false のページの扱い（issue #70）
+// ========================================
+
+test('buildCategoryTree - index: false のページだけが属するカテゴリーは作られない', () => {
+  const allData = {
+    'photo/listed': {
+      name: 'photo/listed',
+      index: true,
+      category: ['Photography']
+    },
+    'photo/hidden': {
+      name: 'photo/hidden',
+      index: false,
+      category: ['Photography', 'Contemporary Art']
+    }
+  };
+
+  const result = buildCategoryTree(allData, {});
+
+  assert.ok(result['/photography']);
+  assert.strictEqual(result['/photography/contemporary-art'], undefined);
+  assert.strictEqual(Object.keys(result['/photography'].children).length, 0);
+});
+
+test('buildCategoryTree - index: false のページはカテゴリーの pages に含まれない', () => {
+  const allData = {
+    'art/listed': {
+      name: 'art/listed',
+      index: true,
+      category: ['Art']
+    },
+    'art/hidden': {
+      name: 'art/hidden',
+      index: false,
+      category: ['Art']
+    }
+  };
+
+  const result = buildCategoryTree(allData, {});
+
+  assert.deepStrictEqual(result['/art'].pages, ['art/listed']);
+});
+
+test('getCategoryPages - index: false のページを返さない', () => {
+  const data = {
+    'art/listed': { name: 'art/listed', index: true, category: ['Art'] },
+    'art/hidden': { name: 'art/hidden', index: false, category: ['Art'] }
+  };
+
+  const result = getCategoryPages(['Art'], data);
+
+  assert.deepStrictEqual(result.map(page => page.name), ['art/listed']);
+});
+
+test('getCategoryPagesRecursive - index: false のページを返さない', () => {
+  const data = {
+    'art/listed': { name: 'art/listed', index: true, category: ['Art', 'Painting'] },
+    'art/hidden': { name: 'art/hidden', index: false, category: ['Art', 'Painting'] }
+  };
+
+  const result = getCategoryPagesRecursive(['Art'], data);
+
+  assert.deepStrictEqual(result.map(page => page.name), ['art/listed']);
+});

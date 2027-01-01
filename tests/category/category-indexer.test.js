@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { afterIndexing } from '../../packages/category/helper/categoryIndexer.js';
+import makePageData from '../../lib/pageData.js';
 
 // ========================================
 // afterIndexing フック関数のテスト
@@ -361,4 +362,49 @@ test('afterIndexing - config.category のみ設定した場合の後方互換性
   assert.ok(testAllData['tech/index']);
   assert.strictEqual(testAllData['tech/index'].template, 'category.html');
   assert.strictEqual(testAllData['tech/index'].__is_auto_category, true);
+});
+
+// ========================================
+// index: false のページの扱い（issue #70）
+// ========================================
+
+test('afterIndexing - index: false のページだけが属するカテゴリーは、ページも子カテゴリーの項目も作られない', async () => {
+  const testAllData = {
+    'photo/listed': { category: ['Photography'], title: 'Listed' },
+    'photo/hidden': { category: ['Photography', 'Contemporary Art'], title: 'Hidden', index: false }
+  };
+
+  await afterIndexing(testAllData, { category: { auto_generate: true } });
+
+  assert.ok(testAllData['photography/index']);
+  assert.strictEqual(testAllData['photography/contemporary-art/index'], undefined);
+  assert.deepStrictEqual(testAllData['photography/index'].category_children, []);
+  assert.deepStrictEqual(testAllData['photography/index'].category_pages, ['photo/listed']);
+});
+
+test('afterIndexing - index: false のページは per_page の件数に数えない', async () => {
+  const testAllData = {
+    'post/1': { category: ['Tech'], title: 'Post 1' },
+    'post/2': { category: ['Tech'], title: 'Post 2', index: false },
+    'post/3': { category: ['Tech'], title: 'Post 3' }
+  };
+
+  await afterIndexing(testAllData, { category: { auto_generate: true, per_page: 2 } });
+
+  assert.deepStrictEqual(testAllData['tech/index'].category_pages, ['post/1', 'post/3']);
+  assert.strictEqual(testAllData['tech/index'].category_total_pages, 1);
+  assert.strictEqual(testAllData['tech/2/index'], undefined);
+});
+
+test('afterIndexing - preview: true のページはカテゴリーページに載らない', async () => {
+  const draft = makePageData('post/draft.md', '---\ntitle: Draft\npreview: true\ncategory: ["Tech"]\n---\n本文');
+  const published = makePageData('post/published.md', '---\ntitle: Published\ncategory: ["Tech"]\n---\n本文');
+  const testAllData = {
+    [draft.name]: draft,
+    [published.name]: published
+  };
+
+  await afterIndexing(testAllData, { category: { auto_generate: true } });
+
+  assert.deepStrictEqual(testAllData['tech/index'].category_pages, ['post/published']);
 });

@@ -181,6 +181,17 @@
 
 `src/pages/tech/index.md` が存在する場合、自動生成はスキップされます。
 
+**`index: false` のページの扱い:**
+
+`index: false` のページは、カテゴリーに数えません。
+
+- `category_pages` に含まれません（ページネーションの件数にも数えません）
+- そのページしか属さないカテゴリーは、カテゴリーページが生成されず、親カテゴリーの `category_children` にも入りません
+- `preview: true` のページは自動で `index: false` になるため、同じくカテゴリーに数えません
+- ヘルパー関数（`getCategoryTree` / `getCategoryPages` / `getCategoryPagesRecursive`）も同じ扱いです
+
+`index` を書いていないページは、既定値の `true` として数えます。
+
 ---
 
 ## ページネーション
