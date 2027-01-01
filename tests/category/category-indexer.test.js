@@ -408,3 +408,42 @@ test('afterIndexing - preview: true のページはカテゴリーページに�
 
   assert.deepStrictEqual(testAllData['tech/index'].category_pages, ['post/published']);
 });
+
+// ========================================
+// カテゴリー配列に空文字がある場合（Issue #72）
+// ========================================
+
+test('afterIndexing - 空文字のカテゴリーでは仮想ページを生成せず、手書きの index を置き換えない', async () => {
+  const testAllData = {
+    'book/index': { name: 'book/index', title: '手書きの一覧' },
+    'book/test': { name: 'book/test', category: [''], title: 'Test' }
+  };
+
+  const testConfig = {
+    categories: [
+      { url_prefix: '/book', path_filter: 'book/', auto_generate: true }
+    ]
+  };
+
+  await afterIndexing(testAllData, testConfig);
+
+  assert.deepStrictEqual(Object.keys(testAllData), ['book/index', 'book/test']);
+  assert.strictEqual(testAllData['book/index'].title, '手書きの一覧');
+});
+
+test('afterIndexing - url_prefix が空でも、空文字のカテゴリーでトップと重なるページを生成しない', async () => {
+  const testAllData = {
+    'index': { name: 'index', title: 'トップ' },
+    'book/test': { name: 'book/test', category: [''], title: 'Test' }
+  };
+
+  const testConfig = {
+    categories: [
+      { url_prefix: '', path_filter: 'book/', auto_generate: true, per_page: 2 }
+    ]
+  };
+
+  await afterIndexing(testAllData, testConfig);
+
+  assert.deepStrictEqual(Object.keys(testAllData), ['index', 'book/test']);
+});

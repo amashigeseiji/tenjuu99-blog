@@ -3,11 +3,42 @@ import { allData, config } from '@tenjuu99/blog'
 let categoryTreeCache = null
 
 /**
+ * カテゴリー配列を、カテゴリー名として使える要素だけに整える
+ *
+ * - 空文字・空白だけの文字列は取り除く
+ * - 数値は文字列に直して使う（`2024` → `"2024"`）
+ * - それ以外（`null`・真偽値・オブジェクト・配列など）は取り除く
+ *
+ * 取り除いた要素の前後はそのままつなげる（`["Art", "", "Painting"]` → `["Art", "Painting"]`）。
+ * 配列でない値には空配列を返す。
+ * @param {*} category - フロントマターの `category` の値
+ * @returns {string[]} 整えたカテゴリーパス
+ */
+// @vocab: カテゴリーパス
+// @vocab: カテゴリー
+// @test: tests/category/category-tree.test.js
+function normalizeCategoryPath(category) {
+  if (!Array.isArray(category)) {
+    return []
+  }
+
+  const normalized = []
+  for (const item of category) {
+    const name = typeof item === 'number' ? String(item) : item
+    if (typeof name === 'string' && name.trim() !== '') {
+      normalized.push(name)
+    }
+  }
+  return normalized
+}
+
+/**
  * ページをカテゴリーに数えるかを判定する
  *
  * `category` が配列で指定されていて、かつ `index: false` でないページだけを数える。
  * `preview: true` のページは `index: false` になるので、ここで除かれる。
  * `index` を持たないページは数える（`false` と明示されたものだけを除く）。
+ * カテゴリー名として使える要素が1つもないページ（`category: [""]` など）は数えない。
  * @param {Object} page - ページデータ
  * @returns {boolean} カテゴリーに数えるなら true
  */
@@ -15,13 +46,14 @@ let categoryTreeCache = null
 // @vocab: ページ
 // @test: tests/category/category-tree.test.js
 function belongsToCategory(page) {
-  return Array.isArray(page.category) && page.index !== false
+  return page.index !== false && normalizeCategoryPath(page.category).length > 0
 }
 
 /**
  * カテゴリーツリーを構築する
  *
  * `index: false` のページは数えない。そのページしか属さないカテゴリーはツリーに現れない。
+ * カテゴリー配列の空文字などは取り除いてから数える。`max_depth` は取り除いた後に適用する。
  * @param {Object} allData - 全ページデータ
  * @param {Object} config - 設定オブジェクト
  * @returns {Object} カテゴリーツリー
@@ -46,7 +78,7 @@ export function buildCategoryTree(data = allData, conf = config) {
       continue
     }
 
-    const categoryPath = page.category.slice(0, maxDepth)
+    const categoryPath = normalizeCategoryPath(page.category).slice(0, maxDepth)
     let currentPath = urlPrefix
 
     for (let i = 0; i < categoryPath.length; i++) {
@@ -96,6 +128,7 @@ export function getCategoryTree() {
  * 特定のカテゴリーに所属するページを取得する（完全一致）
  *
  * `index: false` のページは返さない。
+ * ページ側・引数側とも、カテゴリー配列の空文字などを取り除いてから比べる。
  * @param {Array} categoryPath - カテゴリーパス（例: ["Art", "Painting"]）
  * @param {Object} data - 全ページデータ（省略時は allData）
  * @returns {Array} ページデータの配列
@@ -106,13 +139,14 @@ export function getCategoryTree() {
 // @test: tests/category/category-tree.test.js
 export function getCategoryPages(categoryPath, data = allData) {
   const pages = []
+  const target = JSON.stringify(normalizeCategoryPath(categoryPath))
 
   for (const [name, page] of Object.entries(data)) {
     if (!belongsToCategory(page)) {
       continue
     }
 
-    if (JSON.stringify(page.category) === JSON.stringify(categoryPath)) {
+    if (JSON.stringify(normalizeCategoryPath(page.category)) === target) {
       pages.push(page)
     }
   }
@@ -124,6 +158,9 @@ export function getCategoryPages(categoryPath, data = allData) {
  * 特定のカテゴリーに所属するページを再帰的に取得する（サブカテゴリー含む）
  *
  * `index: false` のページは返さない。
+ * ページ側・引数側とも、カテゴリー配列の空文字などを取り除いてから比べる。
+ * 空配列を渡すと、カテゴリーに数える全ページを返す。
+ * 使える要素が1つも残らない引数（`[""]` など）には、空配列を返す。
  * @param {Array} categoryPath - カテゴリーパス（例: ["Art"]）
  * @param {Object} data - 全ページデータ（省略時は allData）
  * @returns {Array} ページデータの配列
@@ -134,17 +171,25 @@ export function getCategoryPages(categoryPath, data = allData) {
 // @test: tests/category/category-tree.test.js
 export function getCategoryPagesRecursive(categoryPath, data = allData) {
   const pages = []
+  const target = normalizeCategoryPath(categoryPath)
+
+  // 空でない引数から使える要素が1つも残らない場合（[""] など）は、どのカテゴリーも指していない。
+  // 空配列として全カテゴリーのページを返してしまわないよう、ここで打ち切る。
+  if (target.length === 0 && Array.isArray(categoryPath) && categoryPath.length > 0) {
+    return pages
+  }
 
   for (const [name, page] of Object.entries(data)) {
     if (!belongsToCategory(page)) {
       continue
     }
 
-    // categoryPath が page.category の先頭部分と一致するか確認
-    if (page.category.length >= categoryPath.length) {
+    // target が、ページのカテゴリーパスの先頭部分と一致するか確認
+    const pagePath = normalizeCategoryPath(page.category)
+    if (pagePath.length >= target.length) {
       let match = true
-      for (let i = 0; i < categoryPath.length; i++) {
-        if (page.category[i] !== categoryPath[i]) {
+      for (let i = 0; i < target.length; i++) {
+        if (pagePath[i] !== target[i]) {
           match = false
           break
         }
