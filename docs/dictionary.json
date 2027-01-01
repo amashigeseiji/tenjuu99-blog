@@ -2780,7 +2780,8 @@
         { "type": "references", "target": "取り込む", "note": "取り込みの実行を担う" },
         { "type": "references", "target": "版の連なり", "note": "この知識の提供を要求される（満たさない手段は不一致までで退化）" },
         { "type": "references", "target": "認証情報", "note": "リモートへ届くための扱いを担う" }
-      ]
+      ],
+      "src": null
     },
     {
       "name": "公開物",
