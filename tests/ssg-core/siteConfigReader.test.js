@@ -1,6 +1,6 @@
 import { describe, it, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import nodePath from 'node:path'
 import { read, overlay, LOCAL_OVERRIDE_FILE } from '../../lib/siteConfigReader.js'
@@ -107,6 +107,25 @@ describe('サイト固有の設定は、共有される設定に手元の上書�
   it('手元の上書きがオブジェクトでないときは誤りになる', () => {
     writeShared({ site_name: 'my site' })
     writeLocal('["template_source"]')
+    assert.throws(() => read(contentRoot), /\.blog\/local\.json/)
+  })
+
+  it('.blog がディレクトリでないときは誤りになる（上書きなしとしては扱わない）', () => {
+    writeShared({ site_name: 'my site' })
+    writeFileSync(nodePath.join(contentRoot, '.blog'), 'not a directory')
+    assert.throws(() => read(contentRoot), /\.blog\/local\.json/)
+  })
+
+  it('手元の上書きがファイルでないときは誤りになる', () => {
+    writeShared({ site_name: 'my site' })
+    mkdirSync(nodePath.join(contentRoot, LOCAL_OVERRIDE_FILE), { recursive: true })
+    assert.throws(() => read(contentRoot), /\.blog\/local\.json/)
+  })
+
+  it('手元の上書きを読む権限が無いときは誤りになる', { skip: process.getuid?.() === 0 || process.platform === 'win32' }, () => {
+    writeShared({ site_name: 'my site' })
+    writeLocal({ site_name: 'local' })
+    chmodSync(nodePath.join(contentRoot, LOCAL_OVERRIDE_FILE), 0o000)
     assert.throws(() => read(contentRoot), /\.blog\/local\.json/)
   })
 
