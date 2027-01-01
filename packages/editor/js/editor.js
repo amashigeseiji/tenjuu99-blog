@@ -24,6 +24,11 @@ import { initImageDeclaration } from './imageDeclarationUI.js'
 import { initInlineFileNameEdit } from './inlineFileNameEditUI.js'
 import { initTemplateSetAvailabilityNotice } from './templateSetAvailabilityNotice.js'
 import { initLinkNotice } from './linkNotice.js'
+import { initNotationResponder } from './notationResponder.js'
+import { createCompletionController } from './completionController.js'
+import { createCompletionWindow } from './completionWindow.js'
+import { createImageCompletionTarget } from './imageCompletionTarget.js'
+import { createArticleCompletionTarget } from './articleCompletionTarget.js'
 
 const bootstrap = async () => {
   // ── DOM 要素の取得 ──────────────────────────────────────────────
@@ -395,6 +400,18 @@ const bootstrap = async () => {
     return autoSave()
   }
   initDropReceiver(textarea, () => inputFileName.value, updatePreview, () => debouncedUpdate.cancel())
+
+  // 記法への応答: 補完を先に配線する。補完ウィンドウが出ているあいだの改行は「候補を決める」操作で、
+  // 続きの用意（記法応答器）は、補完が引き受けなかった改行にだけ応じる
+  createCompletionController({
+    textarea,
+    window: createCompletionWindow({ doc: document, textarea }),
+    targets: {
+      image: createImageCompletionTarget(),
+      article: createArticleCompletionTarget(),
+    },
+  })
+  initNotationResponder(textarea)
 
   // ── 初期化 ──────────────────────────────────────────────────────
   const url = new URL(location)

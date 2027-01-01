@@ -1,3 +1,5 @@
+import { encodeDestination, decodeDestination } from '../js/destinationEncoder.js'
+
 const MARKDOWN_IMAGE_REGEXP = /!\[([^\]]*)\]\(\s*([^\s)]+)([^)]*)\)/g
 const IMG_TAG_REGEXP = /<img\s([^>]*?)src=["']([^"']+)["']([^>]*)>/gi
 const FRONTMATTER_REGEXP = /^(---\n)([\s\S]*?)(\n---\n?)/
@@ -10,16 +12,30 @@ function rewriteUrl(originalUrl, newImagePath) {
   return originalUrl.startsWith('/') ? `/${newImagePath}` : newImagePath
 }
 
+/**
+ * 本文に書かれた宛先（Markdown 画像記法の宛先・img タグの src）が、指定した画像を指しているかを答える。
+ * 本文の宛先は記法を壊さない形に直されていることがあるので、もとのパスに戻してから照らす。
+ * frontmatter の値は記法の宛先ではなくパスそのものなので、こちらは通さず、そのまま照らす。
+ * @param {string} destination 本文に書かれた宛先
+ * @param {string} targetImagePath 画像のパス（先頭の `/` なし）
+ * @returns {boolean}
+ */
+function bodyDestinationRefersTo(destination, targetImagePath) {
+  return normalize(decodeDestination(destination)) === targetImagePath
+}
+
 function replaceBodyReferences(body, targetImagePath, newImagePath) {
   let result = body.replace(MARKDOWN_IMAGE_REGEXP, (match, alt, url, rest) => {
-    if (normalize(url) !== targetImagePath) return match
+    if (!bodyDestinationRefersTo(url, targetImagePath)) return match
     if (newImagePath == null) return ''
-    return `![${alt}](${rewriteUrl(url, newImagePath)}${rest})`
+    // 書き換え先のパスにも同じ規則を当てる（空白や括弧を含むパスへ移しても記法が壊れない）
+    return `![${alt}](${encodeDestination(rewriteUrl(url, newImagePath))}${rest})`
   })
   result = result.replace(IMG_TAG_REGEXP, (match, before, src, after) => {
-    if (normalize(src) !== targetImagePath) return match
+    if (!bodyDestinationRefersTo(src, targetImagePath)) return match
     if (newImagePath == null) return ''
-    return `<img ${before}src="${rewriteUrl(src, newImagePath)}"${after}>`
+    // img タグの src にも同じ規則を当てる（引用符の中でも、`#` `?` `%` はブラウザがパスの外と読む）
+    return `<img ${before}src="${encodeDestination(rewriteUrl(src, newImagePath))}"${after}>`
   })
   return result
 }
