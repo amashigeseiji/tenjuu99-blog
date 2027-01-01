@@ -15,7 +15,8 @@ export function createArticleCompletionTarget({ load = () => fetchCandidateList(
     candidates: async (query) => (await loadCached())
       .filter(article => matchesAllTerms(query, [article.title, article.path]))
       .map(article => ({ label: article.title, detail: article.path, value: article.url })),
-    // 題名に `[` `]` があるとリンクの記法が壊れるので打ち消す
-    notation: (candidate) => `[${candidate.label.replace(/([\[\]])/g, '\\$1')}](${encodeDestination(candidate.value)})`,
+    // 題名に `[` `]` があるとリンクの記法が壊れるので打ち消す。
+    // `\` も打ち消す（題名が `\` で終わると、閉じ括弧のほうが打ち消されてしまう）
+    notation: (candidate) => `[${candidate.label.replace(/([\\\[\]])/g, '\\$1')}](${encodeDestination(candidate.value)})`,
   }
 }

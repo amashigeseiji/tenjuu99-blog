@@ -30,6 +30,12 @@ describe('記事候補エンドポイント は 記事の題名とリンク先�
       { title: 'rss', path: 'rss', url: '/rss.xml' },
     ])
   })
+  it('HTML 以外の index は、末尾 `/` にせず拡張子つきの宛先で挙げる', (t) => {
+    const dir = makePageDir(t, { 'feed/index.md': '---\ntitle: フィード\next: xml\n---\n' })
+    assert.deepStrictEqual(collectArticleCandidates(dir), [
+      { title: 'フィード', path: 'feed/index', url: '/feed/index.xml' },
+    ])
+  })
   it('題名の無い記事は、パスを題名の代わりにする', (t) => {
     const dir = makePageDir(t, { 'post/untitled.md': '題名を書いていない記事' })
     assert.deepStrictEqual(collectArticleCandidates(dir), [

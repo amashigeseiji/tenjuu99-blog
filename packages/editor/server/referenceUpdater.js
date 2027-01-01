@@ -34,8 +34,8 @@ function replaceBodyReferences(body, targetImagePath, newImagePath) {
   result = result.replace(IMG_TAG_REGEXP, (match, before, src, after) => {
     if (!bodyDestinationRefersTo(src, targetImagePath)) return match
     if (newImagePath == null) return ''
-    // img タグの src は引用符で囲まれていて空白や括弧で切れないので、パスをそのまま書く
-    return `<img ${before}src="${rewriteUrl(src, newImagePath)}"${after}>`
+    // img タグの src にも同じ規則を当てる（引用符の中でも、`#` `?` `%` はブラウザがパスの外と読む）
+    return `<img ${before}src="${encodeDestination(rewriteUrl(src, newImagePath))}"${after}>`
   })
   return result
 }

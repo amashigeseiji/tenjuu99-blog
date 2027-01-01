@@ -13,11 +13,15 @@ import { isComposingKeydown } from './bodyTextInput.js'
  * 本文の打鍵に合わせて #補完 を進める。
  * - 打つたびに #補完文脈検出器 に尋ね、文脈があれば #補完対象 に候補を絞り込ませて #補完ウィンドウ を出す
  * - 合う候補が無い・文脈を外れた・本文からフォーカスが外れた、のいずれかで閉じる
- * - ウィンドウが出ているあいだだけ、上下で選び、Enter / Tab で決め、Escape で閉じる。ほかのキーには触らない
+ * - ウィンドウが出ているあいだだけ、上下で選び、Enter / Tab で決め、Escape で閉じる。ほかのキーには触らない。
+ *   修飾キーつきの打鍵（Shift+上下の範囲選択、Shift+Tab など）と、ほかの装置が既に引き受けた打鍵にも触らない
  * - カーソルを動かされたら、動いた先で文脈を読みなおす（外れていれば閉じる）
  * - Escape で閉じた記法は、作成者が自分で打つつもりとみなし、その記法を打っているあいだは出しなおさない
  * - 決まった候補の記法は、打ちかけの記法と置き換える形で #本文書き換え器 から本文に入れる。
  *   決める時点で文脈を読みなおし、ウィンドウを出したときの記法から離れていれば、本文に触らず閉じる
+ * - 絞り込みなおした候補が届くまでは、並んでいる前の候補を決めさせない（打った文字に合わない候補が入るため）。
+ *   そのあいだの Enter / Tab は引き受けるだけで、本文には何も入れない
+ * - 候補が届いた時点でも文脈を読みなおし、取り寄せを始めた記法から離れていれば、ウィンドウを出さない
  * - 候補を取り寄せられない・ウィンドウを出せないときは、書く邪魔をせず引き下がる
  * 変換中の打鍵には応じない。
  *
@@ -36,6 +40,8 @@ export function createCompletionController({ textarea, window: completionWindow,
   let cursorAtUpdate = -1
   let dismissedFrom = null
   let requestId = 0
+  /** 絞り込みなおした候補を待っているあいだ true。並んでいるのは前の打鍵の候補なので、決めさせない */
+  let awaitingCandidates = false
 
   /** いまのカーソルの位置での補完の文脈（範囲選択中は無し） */
   const detectNow = () => textarea.selectionStart === textarea.selectionEnd
@@ -44,6 +50,7 @@ export function createCompletionController({ textarea, window: completionWindow,
 
   const close = () => {
     requestId++
+    awaitingCandidates = false
     context = null
     completionWindow.hide()
   }
@@ -57,10 +64,15 @@ export function createCompletionController({ textarea, window: completionWindow,
     const target = targets[detected.target]
     if (!target) return close()
     const id = ++requestId
+    awaitingCandidates = true
     try {
       const candidates = await target.candidates(detected.query)
       if (id !== requestId) return // 待っているあいだに次の打鍵があった
+      awaitingCandidates = false
       if (candidates.length === 0) return close()
+      // 待っているあいだにカーソルが記法の外へ動いていたら出さない
+      const current = detectNow()
+      if (!current || current.from !== detected.from || current.target !== detected.target) return close()
       context = detected
       completionWindow.show(candidates)
     } catch (e) {
@@ -70,6 +82,7 @@ export function createCompletionController({ textarea, window: completionWindow,
   }
 
   const pick = (candidate) => {
+    if (awaitingCandidates) return
     const current = detectNow()
     const stillSameNotation = context && current && current.from === context.from && current.target === context.target
     if (!stillSameNotation || !candidate) return close()
@@ -92,6 +105,7 @@ export function createCompletionController({ textarea, window: completionWindow,
   textarea.addEventListener('keydown', (e) => {
     if (!completionWindow.isOpen()) return
     if (isComposingKeydown(e)) return
+    if (e.defaultPrevented || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
     switch (e.key) {
       case 'ArrowDown': completionWindow.move(1); break
       case 'ArrowUp': completionWindow.move(-1); break

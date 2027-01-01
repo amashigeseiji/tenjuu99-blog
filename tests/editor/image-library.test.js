@@ -358,6 +358,12 @@ describe('参照更新器 は 記法を壊さない形に直された宛先の�
     assert.strictEqual(result, '本文\n<img src="/image/post/renamed.png" alt="犬">\n')
   })
 
+  it('img タグの src の書き換え先も、ブラウザがパスの外と読む文字を直して書く', () => {
+    const content = '本文\n<img src="/image/post/a%231.png" alt="犬">\n'
+    const result = updateReference(content, 'image/post/a#1.png', 'image/post/b#2.png')
+    assert.strictEqual(result, '本文\n<img src="/image/post/b%232.png" alt="犬">\n')
+  })
+
   it('書き換え先のパスが空白や括弧を含むときは、記法を壊さない宛先に直して書く', () => {
     const content = '本文\n![alt](/image/post/a.jpg)\n'
     const result = updateReference(content, 'image/post/a.jpg', 'image/post/new name (2).jpg')

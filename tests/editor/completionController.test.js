@@ -187,6 +187,61 @@ describe('補完コントローラー は 本文の打鍵に合わせて、補�
     await tick()
     assert.deepStrictEqual(win.shown.map(c => c.label), ['sunset.png'])
   })
+  it('絞り込みなおした候補が届くまでは、前の候補を決められない（改行も本文に入れない）', async () => {
+    const pending = []
+    const { textarea, win, applied, press } = setup({
+      imageCandidates: (query) => new Promise(resolve => pending.push({ query, resolve })),
+      afterController: (textarea) => initNotationResponder(textarea),
+    })
+    const typeWithoutWaiting = (text) => {
+      textarea.value += text
+      textarea.selectionStart = textarea.selectionEnd = textarea.value.length
+      textarea.dispatchEvent(Object.assign(new Event('input'), { isComposing: false }))
+    }
+    typeWithoutWaiting('![s')
+    pending[0].resolve([{ label: 'shiba-inu.jpeg', value: '/image/shiba-inu.jpeg' }])
+    await tick()
+    typeWithoutWaiting('un')
+    // `sun` の候補が届く前に決めようとしても、`s` のときの候補は入らない
+    const enter = press('Enter')
+    assert.deepStrictEqual(applied, [])
+    assert.strictEqual(textarea.value, '![sun')
+    assert.strictEqual(enter.defaultPrevented, true)
+    win.pick(win.current())
+    assert.deepStrictEqual(applied, [])
+    // 届いたあとは、届いた候補を決められる
+    pending[1].resolve([{ label: 'sunset.png', value: '/image/sunset.png' }])
+    await tick()
+    press('Enter')
+    assert.strictEqual(textarea.value, '![](/image/sunset.png)')
+  })
+  it('候補が届く前にカーソルが記法の外へ動いていたら、補完ウィンドウを出さない', async () => {
+    const pending = []
+    const { textarea, win } = setup({
+      imageCandidates: (query) => new Promise(resolve => pending.push({ query, resolve })),
+    })
+    textarea.value = '本文 ![s'
+    textarea.selectionStart = textarea.selectionEnd = textarea.value.length
+    textarea.dispatchEvent(Object.assign(new Event('input'), { isComposing: false }))
+    // 補完ウィンドウがまだ出ていないので、カーソルの移動では読みなおしが走らない
+    textarea.selectionStart = textarea.selectionEnd = 1
+    textarea.dispatchEvent(new Event('keyup'))
+    pending[0].resolve([{ label: 'shiba-inu.jpeg', value: '/image/shiba-inu.jpeg' }])
+    await tick()
+    assert.strictEqual(win.isOpen(), false)
+  })
+  it('修飾キーつきの打鍵や、ほかの装置が既に引き受けた打鍵には触らない', async () => {
+    const { win, applied, type, press } = setup()
+    await type('![s')
+    assert.strictEqual(press('ArrowDown', { shiftKey: true }).defaultPrevented, false)
+    assert.strictEqual(win.index, 0)
+    assert.strictEqual(press('Tab', { shiftKey: true }).defaultPrevented, false)
+    assert.strictEqual(press('Enter', { metaKey: true }).defaultPrevented, false)
+    assert.strictEqual(press('Enter', { ctrlKey: true }).defaultPrevented, false)
+    assert.strictEqual(press('ArrowUp', { altKey: true }).defaultPrevented, false)
+    assert.deepStrictEqual(applied, [])
+    assert.strictEqual(win.isOpen(), true)
+  })
   it('候補を取り寄せられないときは、補完ウィンドウを出さず、書く邪魔をしない', async (t) => {
     t.mock.method(console, 'log', () => {})
     const { win, type, press } = setup({ imageCandidates: async () => { throw new Error('届かない') } })
