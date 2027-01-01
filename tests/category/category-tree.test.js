@@ -363,3 +363,126 @@ test('getCategoryPagesRecursive - index: false のページを返さない', () 
 
   assert.deepStrictEqual(result.map(page => page.name), ['art/listed']);
 });
+
+// ========================================
+// カテゴリー配列に使えない要素がある場合（Issue #72）
+// ========================================
+
+test('buildCategoryTree - 空文字だけのカテゴリーはカテゴリーなしとして扱う', () => {
+  const allData = {
+    'book/test': { name: 'book/test', category: [''] }
+  };
+
+  const result = buildCategoryTree(allData, { category: { url_prefix: '/book' } });
+
+  assert.deepStrictEqual(result, {});
+});
+
+test('buildCategoryTree - 空白だけのカテゴリーはカテゴリーなしとして扱う', () => {
+  const allData = {
+    'book/test': { name: 'book/test', category: [' ', '\t'] }
+  };
+
+  const result = buildCategoryTree(allData, { category: { url_prefix: '/book' } });
+
+  assert.deepStrictEqual(result, {});
+});
+
+test('buildCategoryTree - 途中の空文字は取り除いて残りをつなげる', () => {
+  const allData = {
+    'art/sample': { name: 'art/sample', category: ['Art', '', 'Painting'] }
+  };
+
+  const result = buildCategoryTree(allData, {});
+
+  assert.deepStrictEqual(Object.keys(result), ['/art', '/art/painting']);
+  assert.deepStrictEqual(result['/art/painting'].path, ['Art', 'Painting']);
+  assert.deepStrictEqual(result['/art/painting'].pages, ['art/sample']);
+  assert.deepStrictEqual(Object.keys(result['/art'].children), ['/art/painting']);
+});
+
+test('buildCategoryTree - 先頭の空文字は取り除く', () => {
+  const allData = {
+    'art/sample': { name: 'art/sample', category: ['', 'Art'] }
+  };
+
+  const result = buildCategoryTree(allData, {});
+
+  assert.deepStrictEqual(Object.keys(result), ['/art']);
+  assert.deepStrictEqual(result['/art'].path, ['Art']);
+});
+
+test('buildCategoryTree - max_depth は空要素を取り除いた後に適用する', () => {
+  const allData = {
+    'art/sample': { name: 'art/sample', category: ['', 'Art', 'Painting', 'Oil'] }
+  };
+
+  const result = buildCategoryTree(allData, { category: { max_depth: 2 } });
+
+  assert.deepStrictEqual(Object.keys(result), ['/art', '/art/painting']);
+});
+
+test('buildCategoryTree - 数値のカテゴリーは文字列に直して使う', () => {
+  const allData = {
+    'diary/sample': { name: 'diary/sample', category: [2024, 'Summer'] }
+  };
+
+  const result = buildCategoryTree(allData, {});
+
+  assert.deepStrictEqual(Object.keys(result), ['/2024', '/2024/summer']);
+  assert.strictEqual(result['/2024'].title, '2024');
+  assert.deepStrictEqual(result['/2024/summer'].path, ['2024', 'Summer']);
+});
+
+test('buildCategoryTree - null・真偽値・オブジェクトの要素は取り除く', () => {
+  const allData = {
+    'art/sample': { name: 'art/sample', category: [null, 'Art', true, { a: 1 }, ['x']] },
+    'art/none': { name: 'art/none', category: [null, false] }
+  };
+
+  const result = buildCategoryTree(allData, {});
+
+  assert.deepStrictEqual(Object.keys(result), ['/art']);
+  assert.deepStrictEqual(result['/art'].pages, ['art/sample']);
+});
+
+test('getCategoryPages - 空要素を取り除いたカテゴリーパスで一致を判定する', () => {
+  const data = {
+    'art/sample': { name: 'art/sample', category: ['Art', '', 'Painting'] },
+    'art/empty': { name: 'art/empty', category: [''] }
+  };
+
+  assert.deepStrictEqual(
+    getCategoryPages(['Art', 'Painting'], data).map(page => page.name),
+    ['art/sample']
+  );
+  assert.deepStrictEqual(getCategoryPages([], data), []);
+  assert.deepStrictEqual(getCategoryPages([''], data), []);
+});
+
+test('getCategoryPages - 数値のカテゴリーは文字列のカテゴリーパスと一致する', () => {
+  const data = {
+    'diary/sample': { name: 'diary/sample', category: [2024] }
+  };
+
+  assert.deepStrictEqual(
+    getCategoryPages(['2024'], data).map(page => page.name),
+    ['diary/sample']
+  );
+});
+
+test('getCategoryPagesRecursive - 空要素を取り除いたカテゴリーパスで一致を判定する', () => {
+  const data = {
+    'art/sample': { name: 'art/sample', category: ['', 'Art', '', 'Painting'] },
+    'art/empty': { name: 'art/empty', category: [''] }
+  };
+
+  assert.deepStrictEqual(
+    getCategoryPagesRecursive(['Art'], data).map(page => page.name),
+    ['art/sample']
+  );
+  assert.deepStrictEqual(
+    getCategoryPagesRecursive(['Art', 'Painting'], data).map(page => page.name),
+    ['art/sample']
+  );
+});

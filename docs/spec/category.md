@@ -57,6 +57,21 @@
 - `/books/category/contemporary-art/index.html`
 - `/books/category/contemporary-art/abstract-painting/index.html`
 
+**カテゴリー名として使えない要素の扱い:**
+
+`category` 配列の要素は、カテゴリー名として使えるものだけに整えてから扱います。
+
+| 要素 | 扱い |
+|------|------|
+| 空文字・空白だけの文字列 | 取り除く |
+| 数値 | 文字列に直して使う（`2024` → `"2024"`） |
+| `null`・真偽値・オブジェクト・配列 | 取り除く |
+
+- 取り除いた要素の前後はそのままつなげます。例: `category: ["Art", "", "Painting"]` → `Art > Painting`
+- 使える要素が1つも残らないページ（例: `category: [""]`）は、カテゴリーなしのページと同じ扱いになります。カテゴリーページは生成されません。
+- `max_depth` は、要素を取り除いた後に適用します。
+- `getCategoryPages` / `getCategoryPagesRecursive` も、同じ整え方をしたカテゴリーパスで一致を判定します。
+
 **設定オプション:**
 
 | オプション | 説明 | デフォルト |
