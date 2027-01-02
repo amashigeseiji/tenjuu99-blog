@@ -561,3 +561,26 @@ describe('ファイル先頭の BOM や空行を読み飛ばしてフロント�
     assert.strictEqual(result.markdown_not_parsed, markdown)
   })
 })
+
+describe('開始行ですでに閉じている <!-- --> コメントは、フロントマターの開始にならない', () => {
+  it('後ろに行頭の --> があっても、そこまでを本文から取り除かない', () => {
+    const markdown = '<!-- title: x -->\n# Body\n<!-- another comment\n-->\nTail'
+
+    const result = makePageData('test.md', markdown)
+
+    assert.strictEqual(result.markdown, markdown)
+    assert.strictEqual(result.title, 'test')
+    assert.deepStrictEqual(parseFrontmatter(markdown), {})
+  })
+  it('開始行で閉じていない <!-- --> 形式は、今までどおりフロントマターとして読める', () => {
+    const result = makePageData('test.md', '<!--\ntitle: x\n-->\n本文')
+
+    assert.strictEqual(result.title, 'x')
+    assert.strictEqual(result.markdown, '\n本文')
+  })
+  it('2行目以降の値に --> があっても、フロントマターとして読める', () => {
+    const result = makePageData('test.md', '<!--\ntitle: a --> b\n-->\n本文')
+
+    assert.strictEqual(result.title, 'a --> b')
+  })
+})
