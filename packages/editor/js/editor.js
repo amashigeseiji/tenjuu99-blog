@@ -35,6 +35,7 @@ import { createInputModeMemory } from './inputModeMemory.js'
 import { createFrontmatterFormRenderer } from './frontmatterFormRenderer.js'
 import { createFullTextSynchronizer } from './fullTextSynchronizer.js'
 import { readFieldDefinition } from './fieldDefinitionReader.js'
+import { initPaneResizers } from './paneResizer.js'
 
 const bootstrap = async () => {
   // ── DOM 要素の取得 ──────────────────────────────────────────────
@@ -504,6 +505,7 @@ const bootstrap = async () => {
   // 静的要素へのイベント配線はフェッチを待たずに済ませてある
   // （フェッチ完了前のクリックが無反応になるのを防ぐ）
   initSidebarToggle(document)
+  initPaneResizers()
   await initSidebarContent(activeFile, { doc: document, syncActive: synchronizer.syncActive })
   await templateResolver.init()
   await imageLibrary.refresh()

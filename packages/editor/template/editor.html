@@ -15,6 +15,9 @@
   <main class="container">
   <!-- layout shift 対策 -->
   <script>if(localStorage.getItem('sidebar-is-open')!=='true'){document.currentScript.closest('main').classList.add('sidebar-close')}</script>
+  <!-- 覚えている領域の大きさ（サイドバーの幅・プレビューの幅・フォーム領域の高さ）を、描画の前に当てる。
+       サイドバーの幅は、paneResizer.js の clampPaneSize と同じく、いまの画面の幅の7割（下限 160px）に収める -->
+  <script>try{var p=JSON.parse(localStorage.getItem('editor-pane-sizes')||'{}'),u={sidebar:['--sidebar-width','px'],preview:['--preview-width','%'],form:['--frontmatter-form-height','%']};for(var k in u){var v=p[k];if(typeof v==='number'&&isFinite(v)){if(k==='sidebar'){v=Math.round(Math.max(160,Math.min(v,innerWidth*0.7))*10)/10}document.documentElement.style.setProperty(u[k][0],v+u[k][1])}}}catch(e){}</script>
     <div class="sidebar">
       <div class="sidebar-tabs" role="tablist">
         <button class="sidebar-tab active" data-tab="files" role="tab" id="sidebar-tab-files" aria-selected="true" aria-controls="sidebar-tabpanel-files" tabindex="0">Files</button>
@@ -52,6 +55,7 @@
         <button type="button" id="pullBtn" disabled>リモートから取り込む</button>
       </div>
       <div class="sidebar-toggle">&nbsp;</div>
+      <div class="pane-resizer pane-resizer-sidebar" id="sidebarResizer" role="separator" aria-orientation="vertical" aria-label="サイドバーの幅" title="ドラッグで幅を変える（ダブルクリックで元に戻す）" tabindex="0"></div>
     </div>
     <form action="/editor" class="editor" method="post" id="editor">
       <div class="editor-options">
@@ -72,8 +76,10 @@
         </textarea>
         <div class="form-mode" id="formMode" hidden>
           <div class="frontmatter-form" id="frontmatterForm"></div>
+          <div class="pane-resizer pane-resizer-form" id="formResizer" role="separator" aria-orientation="horizontal" aria-label="フォーム領域の高さ" title="ドラッグで高さを変える（いちばん上まで動かすと閉じる・ダブルクリックで元に戻す）" tabindex="0"></div>
           <textarea id="bodyTextArea" aria-label="本文" cols="30" rows="10"></textarea>
         </div>
+        <div class="pane-resizer pane-resizer-preview" id="previewResizer" role="separator" aria-orientation="vertical" aria-label="プレビューの幅" title="ドラッグで幅を変える（ダブルクリックで元に戻す）" tabindex="0"></div>
         <div class="preview">
           <div id="previewContent"></div>
         </div>
