@@ -15,11 +15,13 @@
  * - toListValue: 足す欄の文字を、並びの値（ファイルに書く値）にする
  * - image: 値に画像の見た目を添えるか
  * - imageDrop: 欄が、手元の画像のドロップを受けるか
+ * - hierarchy: ファイルには階層の並びとして書かれる値を、階層をつないだ1行の欄で出す型の、階層どうしを区切る記号
+ *   （そういう型でなければ null）
  * @typedef {{ control: FieldControl, canRead: (text: string) => boolean,
  *             toFieldValue: (text: string) => string|boolean, toFileText: (value: string|boolean) => string,
  *             completionTarget: string|null, multiple: boolean,
  *             isListValue: (value: unknown) => boolean, toListValue: (text: string) => string|number,
- *             image: boolean, imageDrop: boolean }} FieldTypeRule
+ *             image: boolean, imageDrop: boolean, hierarchy: { separator: string }|null }} FieldTypeRule
  */
 
 /** 書いてあるとおりの文字を、そのまま欄に出し、そのままファイルに書く型の決まり */
@@ -34,7 +36,11 @@ const asWritten = {
   toListValue: (text) => text,
   image: false,
   imageDrop: false,
+  hierarchy: null,
 }
+
+/** カテゴリーの型の欄で、階層どうしを区切る記号 */
+const CATEGORY_SEPARATOR = '>'
 
 /**
  * 年-月-日の形で、実在する日かを調べる（2月31日のように、暦に無い日は読めないものとする）。
@@ -78,6 +84,22 @@ const FIELD_TYPES = {
     control: 'date',
     canRead: isCalendarDate,
     toFieldValue: (text) => text.trim(),
+  },
+  // ファイルには階層の並び（ #カテゴリーパス ）として書かれ、欄では階層をつないだ1行になる
+  category: {
+    ...asWritten,
+    // canRead が相手にするのは、1つの文字として書かれた値。カテゴリーの値は階層の並びなので、
+    // 1つの文字として書かれていたら、この型としては読めない（使い手が、型の指定が無い項目と同じ欄で、その旨を添えて出す）。
+    // 階層の並びとして読めた値と、何も書いていない値は、使い手が階層をつないだ1行の欄で出すので、ここには来ない
+    canRead: () => false,
+    completionTarget: 'category',
+    // サイトを作る側は、配列を1つのカテゴリーパスとして読む。1つの記事に付くカテゴリーパスは1つ
+    multiple: false,
+    // 階層の名前は、文字か数字（サイトを作る側は、数字を文字に直して名前として読む）。
+    // 1行につなぐと読み戻せない名前（空の名前、区切りの記号を含む名前）は、階層の値としない
+    isListValue: (value) => typeof value === 'number'
+      || (typeof value === 'string' && value.trim() !== '' && !value.includes(CATEGORY_SEPARATOR)),
+    hierarchy: { separator: CATEGORY_SEPARATOR },
   },
 }
 
@@ -225,4 +247,80 @@ export function showsImage(typeName) {
  */
 export function acceptsImageDrop(typeName) {
   return ruleOf(typeName).imageDrop
+}
+
+/**
+ * @vocab 項目の型レジストリ
+ * @test tests/editor/fieldTypeRegistry.test.js
+ * その型の値（ファイルには階層の並びとして書かれる値）を、階層をつないだ1行の欄で出すかを答える。
+ * @param {string} typeName
+ * @returns {boolean}
+ */
+export function showsAsHierarchy(typeName) {
+  return ruleOf(typeName).hierarchy !== null
+}
+
+/**
+ * 階層をつないだ1行の欄で出す型の、階層どうしを区切る記号を引く。
+ * @param {string} typeName
+ * @returns {string}
+ */
+const separatorOf = (typeName) => {
+  const { hierarchy } = ruleOf(typeName)
+  if (!hierarchy) throw new Error(`${typeName} は、階層をつないだ1行の欄で出す型ではありません`)
+  return hierarchy.separator
+}
+
+/**
+ * @vocab 項目の型レジストリ
+ * @test tests/editor/fieldTypeRegistry.test.js
+ * 階層の並びを、階層をつないだ1行の文字（`Book > Art > Painting`）にする。数字の名前は、文字に直してつなぐ。
+ * @param {string} typeName 階層をつないだ1行の欄で出す型
+ * @param {(string|number)[]} levels 階層の並び（その型の値として見分けられたもの）
+ * @returns {string}
+ */
+export function hierarchyToText(typeName, levels) {
+  return levels.join(` ${separatorOf(typeName)} `)
+}
+
+/**
+ * @vocab 項目の型レジストリ
+ * @test tests/editor/fieldTypeRegistry.test.js
+ * 階層をつないだ1行の文字を、階層の並びにする。打ちかけで名前の無い階層は、並びに入れない。
+ * @param {string} typeName 階層をつないだ1行の欄で出す型
+ * @param {string} text 欄の文字
+ * @returns {string[]}
+ */
+export function textToHierarchy(typeName, text) {
+  return text.split(separatorOf(typeName)).map(level => level.trim()).filter(level => level !== '')
+}
+
+/**
+ * @vocab 項目の型レジストリ
+ * @test tests/editor/fieldTypeRegistry.test.js
+ * 欄の文字が、階層をつないで打っている途中のものか（区切りの記号を打っているか）を見分ける。
+ * @param {string} typeName 階層をつないだ1行の欄で出す型
+ * @param {string} text 欄の文字
+ * @returns {boolean}
+ */
+export function isTypingHierarchy(typeName, text) {
+  return text.includes(separatorOf(typeName))
+}
+
+/**
+ * @vocab 項目の型レジストリ
+ * @test tests/editor/fieldTypeRegistry.test.js
+ * 階層をつないで打っている途中の文字が、階層の並びの先頭から合うかを見分ける（大文字小文字は区別しない）。
+ * 打ち終えた階層（区切りの記号より前）は名前がそのまま合い、打ちかけの最後の階層は名前の先頭に合えばよい。
+ * @param {string} typeName 階層をつないだ1行の欄で出す型
+ * @param {string} text 欄の文字
+ * @param {(string|number)[]} levels 階層の並び
+ * @returns {boolean}
+ */
+export function matchesTypedHierarchy(typeName, text, levels) {
+  const typed = text.split(separatorOf(typeName)).map(level => level.trim().toLowerCase())
+  if (typed.length > levels.length) return false
+  const names = levels.map(level => String(level).toLowerCase())
+  const last = typed.length - 1
+  return typed.slice(0, last).every((name, i) => name === names[i]) && names[last].startsWith(typed[last])
 }

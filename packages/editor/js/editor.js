@@ -29,6 +29,7 @@ import { createCompletionController, createFieldCompletion } from './completionC
 import { createCompletionWindow, measureFieldPosition } from './completionWindow.js'
 import { createImageCompletionTarget } from './imageCompletionTarget.js'
 import { createArticleCompletionTarget } from './articleCompletionTarget.js'
+import { createCategoryCompletionTarget } from './categoryCompletionTarget.js'
 import { createInputModeSwitcher } from './inputModeSwitcher.js'
 import { createInputModeMemory } from './inputModeMemory.js'
 import { createFrontmatterFormRenderer } from './frontmatterFormRenderer.js'
@@ -423,6 +424,8 @@ const bootstrap = async () => {
   const completionTargets = {
     image: createImageCompletionTarget(),
     article: createArticleCompletionTarget(),
+    // カテゴリーの型の項目の欄で働く。候補は、開いている記事が属するカテゴリーシステムのものに限る
+    category: createCategoryCompletionTarget({ articlePath: () => inputFileName.value }),
   }
   for (const bodyInput of [textarea, bodyTextarea]) {
     createCompletionController({

@@ -27,6 +27,9 @@
         "tags": {
           "multiple": true
         },
+        "category": {
+          "type": "category"
+        },
         "language": {
           "default": "ja"
         }
@@ -80,11 +83,19 @@
           "type": "image",
           "multiple": true,
           "default": ""
+        },
+        "category": {
+          "type": "category"
         }
       }
     }
   ],
   "categories": [
+    {
+      "name": "acceptance-frontmatter-form",
+      "path_filter": "acceptance-frontmatter-form/",
+      "auto_generate": false
+    },
     {
       "name": "books",
       "url_prefix": "",

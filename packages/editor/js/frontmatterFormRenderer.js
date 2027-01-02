@@ -4,6 +4,7 @@ import { isComposingKeydown } from './bodyTextInput.js'
 import { isImagePath } from './imagePathDetector.js'
 import {
   controlOf, canRead, toFieldValue, toFileText, completionTargetOf, showsImage, isListValue, toListValue, acceptsImageDrop,
+  showsAsHierarchy, hierarchyToText, textToHierarchy,
 } from './fieldTypeRegistry.js'
 
 /**
@@ -23,8 +24,9 @@ import {
  * （ #値が複数ある項目 では値の並び）を知らせる。completion は、その欄で働く補完（働かなければ null）。
  * 値が1つの項目では input が値の欄。 #値が複数ある項目 では list が値の並び（画面に出している文字の並び）、addInput が足す欄。
  * drop は、その欄の、画像をドロップできる場所（画像の型の項目でなければ null）。
+ * 階層をつないだ1行の欄（カテゴリーの型）は、input が値の欄で、階層の並びを、値が無かった項目への書き方を添えて知らせる。
  * @typedef {{ index: number, name: string, definition: FieldDefinition,
- *             onChange: (listener: (value: string|(string|number)[]) => void) => void,
+ *             onChange: (listener: (value: string|(string|number)[]|import('./frontmatterFieldWriter.js').StyledValueList) => void) => void,
  *             completion: FieldCompletion|null,
  *             drop: import('./dropReceiver.js').FieldDropArea|null,
  *             input?: HTMLInputElement,
@@ -55,6 +57,8 @@ const imageSrcOf = (raw) => {
  * - 数字・日付の型は、それぞれ用の欄。真偽の型は、チェックボックス
  * - 書いてある値がその型として読めないときは、型の指定が無い項目と同じ欄で、書いてあるとおりに出し、その旨を添える
  * - 画像の型（ #項目の型 ）の値には、その画像の見た目を添える
+ * - カテゴリーの型は、ファイルに書いてある階層の並び（1行の配列でもリストでも）を、階層をつないだ文字の入った1行の欄で出す。
+ *   書き換えると、階層の並びを知らせる。階層の並びとして読めない値は、型の指定が無い項目と同じ欄で出す
  * - 定義の読めない書き方（知らない型など）は、その項目の欄に添えて示す
  * - 画像の型の項目の欄は、手元の画像をドロップできる場所として差し出す（受け付けるのは #ドロップレシーバー ）。
  *   入れられたパスは、値が1つの項目では欄の中身と置き換え、 #値が複数ある項目 では並びの末尾に足す
@@ -230,6 +234,33 @@ export function createFrontmatterFormRenderer({ container, doc = document }) {
   }
 
   /**
+   * 階層をつないだ1行の欄を作る（カテゴリーの型）。欄には階層をつないだ文字を出し、使い手には階層の並びとして知らせる。
+   * ファイルの書き方（1行の配列／リスト）は書き戻すときに保たれる。値の無かった項目には、1行の配列で書かせる。
+   * @param {FrontmatterField} field
+   * @param {FieldDefinition} definition
+   * @param {string[]} levels ファイルから読んだ階層の並び
+   * @returns {{ row: HTMLElement, input: HTMLInputElement, completion: FieldCompletion|null,
+   *             onChange: (listener: (value: import('./frontmatterFieldWriter.js').StyledValueList) => void) => void }}
+   */
+  const createHierarchyRow = (field, definition, levels) => {
+    const { type } = definition
+    const input = createInput(field, type, controlOf(type), hierarchyToText(type, levels))
+    /** @type {((value: import('./frontmatterFieldWriter.js').StyledValueList) => void)[]} 書き換えを知らせる先 */
+    const listeners = []
+    input.addEventListener('input', () => {
+      const value = { values: textToHierarchy(type, input.value), emptyStyle: 'inline' }
+      listeners.forEach(listener => listener(value))
+    })
+    const target = completionTargetOf(type)
+    return {
+      row: createRow(field, input, ...createProblemNotes(definition)),
+      input,
+      onChange: (listener) => { listeners.push(listener) },
+      completion: target ? { input, target } : null,
+    }
+  }
+
+  /**
    * 並びの中のボタン（画面の送信を起こさない種類）を作る。
    * 見た目が記号だけのボタンには name（何をするボタンか）を渡し、読み上げと、重ねたときの説明に使う。
    */
@@ -332,6 +363,13 @@ export function createFrontmatterFormRenderer({ container, doc = document }) {
     const rows = fields.map(field => {
       const definition = definitionOf(field.name)
       const base = { index: field.index, name: field.name, definition }
+      const hierarchy = showsAsHierarchy(definition.type) ? readValueList(field) : null
+      // 1行につなぐと読み戻せない値が並んでいるときは、階層の並びとして読めない値として扱う（下の、文字のままの欄で出す）
+      if (hierarchy && hierarchy.values.every(value => isListValue(definition.type, value))) {
+        const { row, input, onChange, completion } = createHierarchyRow(field, definition, hierarchy.values)
+        entries.push({ ...base, input, onChange, completion, drop: null })
+        return row
+      }
       const valueList = definition.multiple ? readValueList(field) : null
       // 並んでいる値が項目の型に合わない（文字列の項目に数字が並んでいる、など）ときは、並びとして読めない値として扱う
       if (valueList && valueList.values.every(value => isListValue(definition.type, value))) {

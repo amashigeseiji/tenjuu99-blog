@@ -6,6 +6,13 @@ import { readValueList, readScalar } from './frontmatterFieldSplitter.js'
  */
 
 /**
+ * 欄に入っている値の並びに、値の無かった項目への書き方を添えたもの。
+ * emptyStyle が 'inline' なら、値の無かった項目には1行の配列で書く。添えなければ、値の並びだけを渡したときと同じく、リストで書く。
+ * 値は、名前として比べる（ファイルに数字で書いてある `2024` と、欄の文字 `"2024"` は、同じ値とみなす）。
+ * @typedef {{ values: (string|number)[], emptyStyle?: 'inline' }} StyledValueList
+ */
+
+/**
  * 項目の行の、改行の書き方（CRLF で書かれた記事なら、行末に残っている `\r`）を答える。
  * @param {FrontmatterField} field
  * @returns {string}
@@ -61,13 +68,22 @@ const sameValues = (a, b) => a.length === b.length && a.every((value, i) => valu
 /**
  * 項目の、書き戻す行を答える。書き換えられていなければ、書いてあったとおりの行を返す。
  * @param {FrontmatterField} field
- * @param {string|(string|number)[]|undefined} edited 欄に入っている値（ #値が複数ある項目 では値の並び）
+ * @param {string|(string|number)[]|StyledValueList|undefined} edited
+ *   欄に入っている値（ #値が複数ある項目 や、階層の並びとして書かれる項目では、値の並び）
  * @returns {string[]}
  */
 const linesOf = (field, edited) => {
   if (Array.isArray(edited)) {
     const original = readValueList(field)
     return !original || sameValues(original.values, edited) ? field.lines : rewriteListLines(field, original, edited)
+  }
+  if (edited && typeof edited === 'object') {
+    const original = readValueList(field)
+    if (!original || !Array.isArray(edited.values)) return field.lines
+    if (sameValues(original.values.map(String), edited.values.map(String))) return field.lines
+    // 値の無かった項目には、もとの書き方が無い。1行の配列で書くよう添えられていれば、そう書く（添えられていなければ、リスト）
+    const style = field.value === '' && edited.emptyStyle === 'inline' ? { style: 'inline', values: [] } : original
+    return rewriteListLines(field, style, edited.values)
   }
   if (edited === undefined || field.multiline || edited === field.value) return field.lines
   return [rewriteLine(field, edited)]
@@ -81,8 +97,9 @@ const linesOf = (field, edited) => {
  * 項目でない行は、書いてあったとおりに残す。
  * 値の並びを渡された項目（ #値が複数ある項目 ）は、もとの書き方（配列／リスト）のまま書き戻す。数字の値は、数字のまま書く。
  * 複数行にわたる配列は、書き換えたら1行の配列になる。並びとして読めない項目は、書いてあったとおりに残す。
+ * 値の無かった項目に値の並びを書くときは、リストで書く。1行の配列で書くよう添えられていれば（階層の並び）、1行の配列で書く。
  * @param {SplitArticle} split #項目分解器 が分けた結果
- * @param {Record<number, string|(string|number)[]>} edits 項目の位置（index）ごとの、欄に入っている値（または値の並び）
+ * @param {Record<number, string|(string|number)[]|StyledValueList>} edits 項目の位置（index）ごとの、欄に入っている値（または値の並び）
  * @param {string} body 本文
  * @returns {string} 記事の全文
  */

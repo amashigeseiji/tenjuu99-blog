@@ -1,159 +1,127 @@
-# コードレビュー: 画像の型の項目の欄への画像ドロップ
+# コードレビュー: カテゴリーの型（階層をつないだ1行の欄とカテゴリー補完）
 
-対象は作業ツリーの未コミットの変更（`packages/editor/` と `tests/` 以下）。根拠はコード・テスト・diff のみで、設計資料・計画資料は読んでいない。
+対象は作業ツリーの未コミットの変更のうち、カテゴリーの型に関わる実装とテスト。根拠はコード・テスト・diff だけ（設計資料・計画資料は読んでいない）。受け入れテスト（Playwright）は実行していない。
 
-- 単体テスト 3 ファイル（`tests/editor/fieldDropReceiver.test.js`、`frontmatterFormRenderer.test.js`、`fieldTypeRegistry.test.js`）を実行し、86 件すべて通過した。
-- `tests/acceptance/` は実行していない（読んだだけ）。ブラウザでの実挙動は確かめていない。
+実行した単体テスト（`node --test --test-concurrency=1`）: `tests/editor/categoryCompletionTarget.test.js`、`categoryCandidatesEndpoint.test.js`、`fieldTypeRegistry.test.js`、`frontmatterFieldWriter.test.js`、`frontmatterFormRenderer.test.js`、`fullTextSynchronizer.test.js`、`tests/category/category-tree.test.js` — 179 件すべて通過。
 
 ## 総評
 
-小さく、既存の構造に沿った追加になっている。型レジストリが「ドロップを受けるか」を答え、フォーム描画器が「どこに・どう入れるか」を `FieldDropArea` として差し出し、ドロップレシーバーが「受けてアップロードして入れる」を担い、`editor.js` が配線する。この分担は、既存の補完（`completion`）と同じ形で、読み手が辿りやすい。
+既存の枠組み（項目の型レジストリ／補完対象／JSON GET ハンドラー基盤）に沿って足されており、新しい概念は「階層をつないだ1行の欄」「カテゴリー候補エンドポイント」「カテゴリー補完対象」の3つに収まっている。各モジュールの JSDoc が振る舞いを箇条書きで述べ、テストの表題がそれと対応しているので、初見でも辿りやすい。
 
-一方で、次の 3 点は直す価値がある。
+一方で、次の4点は直す価値がある。
 
-1. **アップロード中に欄が作りなおされると、画像はサイトに追加されるのにパスが黙って捨てられる。**
-2. **画像を並べる項目の値が並びとして読めないとき、ドロップで元の値がまるごと 1 枚のパスに置き換わる。**
-3. **本文用の `initDropReceiver` と本質的に重複しており、今回直した弱点（失敗の握りつぶし、記事切り替え時の置き場）が本文側に残っている。**
+1. **`>` を含むカテゴリー名が、補完を経ると別のカテゴリーパスに化ける**（黙って起きる）
+2. **`StyledValueList` の `emptyStyle` を省くと壊れた行を書く**（JSDoc は省けると読める）
+3. **区切りの記号と「つなぐ／割る」処理が、2つのモジュールに二重に書かれている**
+4. **「サイトを作る側の決まりをそのまま使う」としながら、数字の階層の扱いがフォームとサーバーで食い違う**
 
-## リスク・ネガティブな点
+## 理解が容易か
 
-重要度の高い順に並べる。
+良い点
 
-### 1. アップロード中の再描画で、パスが黙って失われる（中）
+- `packages/editor/server/get_category_candidates.js` の `collectCategoryCandidates` は 17 行で、絞り込み → 走査 → 途中の階層の展開 → 並べ替えの順に読める。「index: false も挙げる」「max_depth では切らない」といった判断が JSDoc に書かれ、テスト（`categoryCandidatesEndpoint.test.js`）にも同じ言葉で現れる。
+- `packages/category/helper/category.js` に `categorySystemsOf` / `isInCategorySystem` を名前つきで切り出し、`categoryIndexer.js` の `afterIndexing` と `generateCategoryPages` がそれを使うようになった。エディタ側とビルド側が同じ判定を共有していることが import から分かる。
+- `frontmatterFormRenderer.js` の `createHierarchyRow` は `createSingleRow` と同じ形の戻り値で、描画の分岐（`hierarchy` → `valueList` → `multiline` → single）も上から順に読める。
 
-`initFieldDropReceiver` は、ドロップ時点の `drop.put` を持ったまま `await upload(...)` する。その間に記事を切り替える、または入力モードを切り替えると、`inputModeSwitcher` の `showForm` が欄を作りなおし、`fullTextSynchronizer.start` の `session !== current` の判定で古い欄の書き換えは捨てられる。
+読みにくい点
 
-- 結果として、画像ファイルはサイトに追加されるが、どの記事にもパスが入らない。
-- 知らせ（`drop.note`）も、画面から外れた古い行に出るので見えない。
-- コード中のコメント「追加の途中で別の記事に切り替わっても、置き場はドロップしたときの記事のものにする」は置き場だけを扱っていて、入れる先が無くなることには触れていない。
-- 前の記事の内容が新しい記事へ書き込まれることはない（同期器の判定が守っている）。壊れ方は「孤立した画像が残る」にとどまる。
-- この場合のテストは無い。
+- **`fieldTypeRegistry.js` の `category` の決まりが、既存の項目の意味を読み替えている。**
+  - `canRead: () => false` は「スカラーとして書かれた値は読めない」を表すための仕掛けで、空の値は外側の `canRead()` が先に true を返すことに頼っている。決まり単体を読むと「何も読めない型」に見える。
+  - `isListValue` は本来「並びの値がその型の値か」だが、カテゴリーでは「1行につないで読み戻せる階層名か」を意味する。`multiple: false` の型が `isListValue` を持つこと自体が、名前と中身のずれを示している。
+- **`hierarchyToText(typeName, levels)` / `textToHierarchy(typeName, text)` は `typeName` を使っていない。** 型ごとに区切りが変わるように見えて、実際は `LEVEL_SEPARATOR` 固定。読み手は「型で振る舞いが変わる」と誤解する。
+- **`StyledValueList` の判別が構造に頼っている。** `frontmatterFieldWriter.js` の `linesOf` は `Array.isArray(edited)` → `typeof edited === 'object'` → 文字列、の順で見分ける。`edits` の値が3種類（文字列・配列・オブジェクト）になり、`fullTextSynchronizer.js` と `FieldEntry.onChange` の型注釈も長い合併型になった。
+- `categoryCompletionTarget.js` の `candidates` は、`>` を打っているかどうかで絞り込み方が切り替わる（語の含有／先頭一致）。JSDoc には書いてあるが、コード上は三項演算子の中の無名関数2つ。
 
-### 2. 読めない並びの値が、ドロップで置き換えられる（中）
+## 拡張が容易か
 
-描画器の最後の分岐で、`definition.multiple` でも並びとして読めない値は `createSingleRow` に落ちる。画像の型は `asWritten` なので `canRead` が常に真になり、`createDrop(type, false, ...)` でドロップが有効になる。
+- **新しい補完対象を足す**のは容易。`completionTargets` に1行（`editor.js`）、型の決まりに `completionTarget`、`create*CompletionTarget` を1ファイル。今回の変更もその形。
+- **階層の型をもう1つ足す**（例: 区切りが `/` の型）のは、見かけより広い。`hierarchy: true` は真偽値で、区切りは `fieldTypeRegistry.js` の定数と `categoryCompletionTarget.js` の定数の2か所に固定されている。`typeName` 引数は受け口だけあって配線されていない。
+- **値の無い項目への書き方を増やす**（`emptyStyle`）のは、`linesOf` の分岐に手を入れる必要がある。`StyledValueList` は階層の欄専用の抜け道で、`multiple` の並び（配列で渡す）とは別経路のまま。並びの欄にも「値が無ければ1行の配列で」を効かせたくなったとき、2つの経路を合わせる作業が要る。
+- **1つの変更が触る面**: 今回の機能は、型の決まり・描画器・書き戻し器・同期器（型注釈）・補完対象・エンドポイント・category パッケージ・`editor.js`・`blog.json` の9か所に及んだ。うち書き戻し器への波及（`StyledValueList`）は「値の無い項目に1行の配列で書きたい」という1点のためで、費用に対して面が広い。
+- `get_category_candidates.js` が `get_article_candidates.js` から `readArticles` を import している。エンドポイントのモジュールどうしが依存する形になり、記事候補側を動かすとカテゴリー候補側に響く。共有するなら、置き場所はエンドポイントの外が自然。
+- エディタ（`packages/editor`）がカテゴリー（`packages/category/helper/category.js`）に依存するようになった。このモジュールは先頭で `@tenjuu99/blog` から `allData, config` を import し、モジュール状態（`categoryTreeCache`）を持つ。判定の共有という目的には合うが、パッケージ間の依存が1本増えた点は意識しておく。
 
-- この欄に画像をドロップすると、`input.value = path` で、書きかけの並び（閉じ忘れの `["a.webp", "b.webp"` など）が 1 枚のパスに置き換わる。
-- 手で打っても同じ置き換えは起きるが、ドロップは 1 操作で元の値を消すので、気づきにくい。
-- この組み合わせのテストは無い。
+## ロバストか
 
-### 3. 同じ欄への続けてのドロップが、互いを待たない（中〜低）
+確認できた弱点（いずれも小さな検証スクリプトで挙動を確かめた）
 
-`drop` のハンドラは呼ばれるたびに独立した `for ... await` を走らせる。
+1. **`>` を含むカテゴリー名が補完で化ける。** サーバーは `>` を含む階層名をそのまま返し（`collectCategoryCandidates` は絞らない）、`categoryCompletionTarget.js` は `levels.join(' > ')` で1行にする。`[["A > B", "C"]]` は候補 `A > B > C` になり、選ぶと `textToHierarchy` が `["A", "B", "C"]` に割って保存する。フォームは `isListValue` でこの種の値を「読めない」として守っているが、補完の入口は守っていない。
+2. **`emptyStyle` を省いた `StyledValueList` が壊れた行を書く。** `composeArticle` に `{ values: ['B'] }` を渡すと、値の無い項目が `category:\nundefined- B` になる（`linesOf` が `{ style: undefined, values: [] }` を作り、`rewriteListLines` がリスト側に落ちて `indent` が無い）。型定義は `emptyStyle: 'inline'` を必須にしているが、直前の説明は「添えなければ、リストで書く」と読め、食い違う。今の呼び出し元は必ず添えるので表には出ない。`values` の無いオブジェクトでは `sameValues` が例外を投げる。
+3. **数字の階層の扱いが食い違う。** `normalizeCategoryPath` は `2024` を `"2024"` として数え、エンドポイントも `['Art', '2024']` を候補に出す（テストあり）。一方フォームは `category: ["Art", 2024]` を `isListValue` で弾き、「読めない値」として文字のままの欄で出す。サイト上では有効なカテゴリーが、フォームでは読めない扱いになる。
+4. **消したときの書き方が、もとの書き方で分かれる。** 1行の配列は `category: []`、リストは `category:` になる。どちらもビルド側では空だが、テストに無い。
+5. **1件の記事の解析失敗で候補が全滅する。** `collectCategoryCandidates` は `makePageData` の例外を拾わず、ハンドラーが 500 を返し、補完コントローラーは黙って引き下がる。書きかけの記事を相手にする機能なので、起こりうる。`collectArticleCandidates` も同じ作りで、今回の変更が持ち込んだ弱点ではない。
+6. **打鍵のたびに全記事を読む。** 手元のキャッシュ（既定 3 秒）が切れるたびに、全記事を同期 I/O で読んでフロントマターを解析する。記事候補と同じ作りだが、同じ走査を別のエンドポイントがもう1回やることになった。記事数の多いサイトで効く。
 
-- 並びの項目では、2 回のドロップの画像が入り混じった順で足される。「ドロップした順」は 1 回のドロップの中でしか保たれない。
-- 値が 1 つの項目では、後にドロップした方ではなく、後に終わった方が残る。
-- 先のドロップの失敗の知らせが、後のドロップの `drop.note('')` で消える。
-- アップロード中であることを示す表示が無い（`data-dropping` はドロップの瞬間に消える）ので、大きな画像では続けてドロップしやすい。
+設計上の選択として確認した点（欠陥ではないが、使い手が驚きうる）
 
-### 4. 失敗の原因が、どこにも残らない（低〜中）
+- 複数のカテゴリーシステムに入る記事（`path_filter` の無い体系と併用など）には、候補が和集合で返る。どの体系の候補かは区別されない。
+- `>` を打つと先頭一致に切り替わるので、途中の階層から `Art > Pain` と打っても何も出ない。
+- `category: Book`（スカラー）は「読めない」注記つきで出るが、配列に直す導線は無い（ビルド側はこの値を無視する）。
+- 欄の中身と同じ候補を除く比較（`normalize(label) !== typed`）は大文字小文字を区別し、絞り込みは区別しない。`book > art` と打つと `Book > Art` が候補に残る（表記を直せるので、結果としては妥当）。
 
-`upload(file, mdFile).catch(() => null)` は、通信の失敗も `upload` 内のプログラムの誤りも同じ `null` に潰す。`console` にも出さない。`uploadImage` もサーバーの返した理由を捨てて `null` を返す。知らせは「サイトに追加できなかった画像があります: 名前」だけで、大きすぎるのか通信が切れたのかを使い手も開発者も区別できない。
+良い点
 
-### 5. `drop` のハンドラが、ファイル以外のドロップも止める（低）
+- `isInCategorySystem` / `categorySystemsOf` は `conf?.` と `|| ''` で、設定の欠けに強い。
+- `createCategoryCompletionTarget` は記事が変わればキャッシュを作りなおし、失敗した取り寄せは `createCachedLoader` が手元に残さない。
+- 書き戻しは、書き換えていなければ元の行をそのまま返す（CRLF・余白を保つ）。値の無い項目への CRLF 付きの書き込みも正しいことを確かめた。
+- `articlePath` はサーバーで先頭一致の判定にしか使わず、ファイルを開く経路に入らない（パスの遡りの心配が無い）。
 
-`dragover` は `carriesFiles` で絞っているが、`drop` は無条件に `e.preventDefault()` し、保留中の自動更新を取り消し、`drop.note('')` で前の知らせを消す。
+## 匿名の処理
 
-- 行の中の `input` は、文字のドロップをブラウザが元から受ける。そのイベントが行へ伝わるので、画像の項目の欄へ選択した文字をドラッグして入れる操作が止まる見込み（ブラウザでは未確認）。
-- `carriesFiles` は `e.dataTransfer?.types` と守っているのに、`drop` 側は `e.dataTransfer.files` を守らずに読む。守り方が揃っていない。
-- 画像でないファイルだけをドロップしたときは、何も起きず、知らせも出ない。
-
-### 6. 保留中の自動更新を取り消したまま、戻さない場合がある（低）
-
-ドロップで `cancelPendingDebounce()` を呼んだあと、画像が 1 枚も入らなければ（全部失敗、画像以外のファイル）、取り消されたプレビュー更新は再開されない。本文用の `initDropReceiver` から引き継いだ形だが、なぜ取り消すのかはコードにもテストにも書かれていない。テストは「呼ばれたこと」しか見ていない。
-
-### 7. 値が 1 つの欄の `put` が、合成した `input` イベントで補完も起こしうる（低・未確認）
-
-`createSingleRow` の `put` は `input.dispatchEvent(new Event('input', { bubbles: true }))` で「打ったときと同じ道筋」に乗せる。同じ欄には `completionController.js` の `input` リスナーも付いているので、ドロップ直後に補完の `update()` が走る。候補があれば、フォーカスの無い欄に対して補完ウィンドウが開く可能性がある（`measure` は `doc.activeElement` を見る）。ブラウザでは確かめていない。描画器のテストは `changed` と画像の見た目だけを見ていて、ほかのリスナーへの波及は検査していない。
-
-### 8. ドロップの知らせが、定義の問題と同じクラスを持つ（低）
-
-`createDrop` の注記は `frontmatter-field-note frontmatter-field-problem frontmatter-field-drop-note`。赤い色を借りるためだが、`frontmatter-field-problem` は「定義の読めない書き方」の目印として `tests/editor/frontmatterFormRenderer.test.js` が数を数えている。画像の型の欄には、隠れた注記が常に 1 つ増える。今のテストは画像の型で数えていないので通るが、次に画像の項目で数えると食い違う。また、知らせに `role="alert"` や `aria-live` が無く、読み上げでは失敗に気づけない。
-
-### 9. テストのための書き方が、本体に漏れている（低）
-
-`area.contains?.(e.relatedTarget)` の `?.` は、`HTMLElement` では不要。`tests/editor/fixtures/fakeElement.js` に `contains` が無いことへの対応に見える。フィクスチャ側に足す方が筋がよい。
-
-## 観点ごとの評価
-
-### 理解が容易か — 良い
-
-- 各関数に、何をするかと箇条書きの決まりが JSDoc で書かれている。`FieldDropArea` の 4 つの項目（`area`・`multiple`・`put`・`note`）の説明で、描画器とレシーバーの取り決めが一読で分かる。
-- `editor.js` の配線は、すぐ上の補完の配線と同じ形で並んでおり、対比で読める。
-- 読みにくい点は `createDrop` の戻り値 `{ dropNote, dropOf }`。注記は行を作る前に要り、ドロップできる場所は行を作った後でないと作れないので、2 段階に割ってある。`dropNote` が要素 1 つか 0 の配列で、`dropOf` が `null` を返しうる関数という形は、理由を知らないと読み解きに時間がかかる。
-- 型レジストリに `image`（見た目を添える）と `imageDrop`（ドロップを受ける）が並び、`completionTarget: 'image'` と合わせて 3 つの項目が常に一緒に動く。別々にしてある理由はコードからは読み取れない。
-
-### 拡張が容易か — おおむね良い
-
-- 別の型にドロップを許す: `FIELD_TYPES` の 1 行。
-- 入れ方を変える（並びの先頭に足す等）: 描画器の `put` の 1 か所。
-- 受け方を変える（枚数の上限、進行の表示）: `initFieldDropReceiver` の中。
-- 触る面が広がるのは、`FieldEntry` に項目を足すとき。`createSingleRow`・`createListRow` の戻り値、最後の分岐の分割代入 2 か所、`entries.push` 2 か所、`editor.js` の `forEach` を揃えて直す。今回の `drop` の追加も、この 6 か所を触っている。`completion` のときと同じ負担で、項目が増えるたびに繰り返される。
-- 画像以外のファイルを受けたくなったとき、`imageDrop` という名前と、レシーバーの `f.type.startsWith('image/')` の両方が画像に固定されている。
-
-### ロバストか — 普通
-
-- 良い点: 失敗した画像を名前つきで知らせる。`mdFile` をドロップ時点で 1 回だけ読む。順に 1 枚ずつ追加して順番を保つ。子要素へ移っただけの `dragleave` を無視する。ファイル以外の `dragover` を無視する。
-- 弱い点: 上の 1〜6。特に、再描画をまたぐ場合と、続けてのドロップ。
-- `put` やその先のリスナーが例外を投げると、`async` のハンドラの中なので、残りの画像も知らせも止まり、捕まえる者がいない。
-
-### 匿名の処理
-
-量は少ない。対象範囲で、名前を持たず個別に検査されない処理は 6 つほど。
+量は少なめ。名前が無く、単独では検査されていない処理は次のとおり。
 
 | 場所 | 処理 | 判断 |
 |---|---|---|
-| `initFieldDropReceiver` の `drop` ハンドラ | 画像だけ選ぶ → 枚数を絞る → 順に追加 → 失敗を集める → 知らせの文を作る、が 1 つの無名関数 | **分けた方がよい**。「ドロップされたファイルから画像を順に追加し、入ったパスと失敗した名前を返す」は名前を持てる処理で、本文用と共有できる（次節）。今はイベントを起こして `setTimeout` で待つ形でしか検査できず、テストが時間に依存している |
-| 同上 | 知らせの文 `サイトに追加できなかった画像があります: ...` の組み立て | 正当。1 行で、テストが文面の要点を見ている |
-| `createSingleRow` の `put` | `input.value = path` と合成 `input` イベント | おおむね正当。テストが結果（値・通知・見た目）を見ている。ただし「打ったのと同じ道筋に乗せる」は補完にも波及する決定で、名前が無いぶん波及が見えにくい |
-| `createDrop` の `show` | 文字を入れ、空なら隠す | 正当。`drop.note` としてテストされている |
-| `editor.js` の `entries.forEach(({ drop }) => ...)` | 配線 | 正当。ただし単体テストは無く、受け入れテストだけが通る。`cancelPendingDebounce` が実際に渡っていることは、どのテストも見ていない |
-| `dragleave` の `relatedTarget` 判定 | 欄の中への移動か | 正当。テストあり |
+| `categoryCompletionTarget.js` `candidates` 内の `matches` | `>` の有無で、先頭一致／語の含有を切り替える無名関数2つ | **名前を付ける価値あり**。この機能の中心の規則で、テストは `candidates` 越しにしか触れていない。`typed.trimStart()` は `normalize` が各階層を trim 済みなので効いていない（死んだコード） |
+| 同 `normalize` | 区切りの前後の空白をそろえる | 名前はあるが非公開で、間接的にしか検査されない。下の重複の当事者 |
+| 同 `loadFor` | 記事ごとのキャッシュの付け替え | 正当。テスト2件が振る舞いを直接押さえている |
+| `get_category_candidates.js` のループ | 途中の階層の展開（`slice(0, depth)`）と `JSON.stringify` をキーにした重複除去 | 正当な範囲。短く、テストが結果を押さえている |
+| 同 並べ替え | `a.join('\n').localeCompare(b.join('\n'))` | やや気になる。「名前の順」の中身（`\n` でつないでロケール比較）が式に埋まっている。実行環境のロケールで順が変わりうる |
+| 同 `articlePath.replace(/^\/+/, '')` | 先頭の `/` を落とす | 先頭に `/` の付いたパスのテストが無い。意図が検査されていない |
+| `frontmatterFormRenderer.js` 描画の分岐 | `hierarchy.values.every(value => isListValue(...))` | 名前が無い。「階層の並びとして読めるか」という判定で、`isListValue` の読み替えと合わせて意味が隠れている |
+| `frontmatterFieldWriter.js` `linesOf` | `field.value === '' ? { style: edited.emptyStyle, values: [] } : original` | **名前を付ける価値あり**。偽の `ValueList` をその場で作っており、弱点 2 の出どころ |
+| `fieldTypeRegistry.js` `category.isListValue` | 空・`>` を含む名前を弾く | 正当。テストが直接押さえている |
 
-### 範囲内の重複
+## 範囲内の重複
 
-**(a) `initDropReceiver` と `initFieldDropReceiver`（`dropReceiver.js`）— 本質的な重複**
+1. **区切りの記号と、つなぐ／割る処理（本質的な重複）**
+   - `fieldTypeRegistry.js`: `LEVEL_SEPARATOR`、`hierarchyToText`（`join(' > ')`）、`textToHierarchy`（`split('>')` → `trim`）
+   - `categoryCompletionTarget.js`: `LEVEL_SEPARATOR`（「型レジストリと同じ」というコメントつき）、`levels.join(' > ')`、`normalize`（`split('>')` → `trim`）
 
-どちらも「`preventDefault` → 保留中の自動更新を取り消す → `[...e.dataTransfer.files].filter(f => f.type.startsWith('image/'))` → 1 枚ずつ `await upload(file, mdFile)` → 返ったパスを入れ先に渡す」を行う。違いは入れ先（カーソル位置に記法を挿入するか、欄に入れるか）と枚数の絞りだけ。
+   同じ決まりの2つの写し。片方だけ変えると、候補の文字と欄が読み戻す文字がずれる。コメントで同期を約束しているだけで、仕組みでは守られていない。補完対象がレジストリの `hierarchyToText` / `textToHierarchy` を使えば消える。
 
-同じ概念なのに、細部が食い違っている。
+2. **欄の行の配線（本質的な重複、ただし小さい）**
+   - `createSingleRow` と `createHierarchyRow` が、`listeners` の配列、`onChange: (listener) => { listeners.push(listener) }`、`completion: target ? { input, target } : null` を同じ形で持つ。後者は `createListRow` にも似た形がある（3か所目）。
+   - 欄の種別が増えるたびに写しが増える形。今は3行ずつなので急がないが、4つ目の種別が来る前にまとめたい。
 
-| | 本文用 | 項目の欄用 |
-|---|---|---|
-| `getMdFile()` | 1 枚ごとに読む（途中で記事が替わると置き場が変わる） | ドロップ時に 1 回 |
-| `upload` の例外 | 捕まえない（残りの画像が止まる） | `null` にして続ける |
-| 失敗の知らせ | 無い | 名前つきで出す |
-| `dragover` | 何でも受ける | ファイルだけ |
-| 引数の形 | 位置引数 5 つ | オプションのオブジェクト |
+3. **描画の分岐の形（本質的な重複）**
+   - `readValueList(field)` → `values.every(value => isListValue(type, value))` → 行を作って `entries.push` → `return row`、が階層と並びで2回続く。違いは前提（`showsAsHierarchy` か `definition.multiple` か）と作る行だけ。
 
-今回の実装は、本文用の弱点を欄用でだけ直した形になっている。追加の手順を 1 つの関数にまとめれば、本文用にも同じ直しが入り、時間に頼らないテストも書ける。
+4. **全記事を読んで `makePageData` に通す（本質的な重複）**
+   - `collectArticleCandidates` と `collectCategoryCandidates`。`readArticles` は共有したが、「読む → ページデータにする」は2か所にある。
 
-**(b) `createSingleRow` と `createListRow` の、ドロップの組み込み — 構造上の繰り返し**
+5. **`path_filter` での絞り込み（重複は解消済み、残りあり）**
+   - `categorySystemsOf` / `isInCategorySystem` への切り出しで、エディタとビルドの写しは避けられた。ただし `generateCategoryPages` には `const pathFilter = categoryConfig.path_filter || ''` と `if (pathFilter)` が残り、`isInCategorySystem` の中の `|| ''` と同じ既定値の扱いが2か所にある。害は小さい。
 
-どちらも `createDrop(type, multiple, put)` → `...dropNote` を行に入れる → `dropOf(row)` を返す、の 3 手。`createDrop` に寄せてあるので重複は小さいが、3 手の順番を呼び出し側が守る必要がある。2 か所なので今は許容範囲。
+6. **テスト側（偶然の一致に近い）**
+   - `categoryCandidatesEndpoint.test.js` の `makePageDir` は、記事候補のテストにも同種の補助がありそうな形。テストの補助なので、ここでは問題にしない。
 
-**(c) `createThumb` の `show` と `createDrop` の `show` — 偶然の一致**
+## テストについて
 
-「値を入れて、空なら `hidden`」という同じ形だが、対象（`src` と `textContent`）も意味も別。まとめる必要は無い。
+- 新しい2モジュールは、JSDoc の箇条書きとテストがほぼ一対一で、振る舞いの仕様として読める。
+- 足りないもの: 上の弱点 1（`>` を含む名前が候補に来たとき）、2（`emptyStyle` の無い入力）、4（消したとき）。描画器では、値の無い項目を書き換えたときに知らせる値、階層の欄で全部消したときに知らせる値。
+- `fieldTypeRegistry.test.js` の「どの型でも、何も書いていない値は読める」は、`[true, true, …]` の並びの照合から `every` に変わった。型を足すたびに直さずに済むが、失敗したときにどの型かが分からなくなった。
+- エンドポイントの `get` のテストは、実際の設定と記事置き場を読み、`categories` が配列であることだけを見ている。配線の確認としては足りるが、リポジトリの中身に依存する。
+- 受け入れテストのシナリオ 4 は、`src-sample/pages/tech/` に `Tech > Frontend` の付いた記事があることを前提にしている。サンプルの記事を書き換えると落ちる。
 
-**(d) 型レジストリの `showsImage` と `acceptsImageDrop` — 同じ型の集合を答える問い合わせ**
+## `blog.json`
 
-テストも `['image']` を 2 回確かめている。型ごとの能力を 1 項目ずつ持つのはレジストリの既存の流儀で、害は小さい。ただし、分けておく根拠（見た目は添えるがドロップは受けない型など）は、今のコードには無い。
-
-**(e) `() => inputFileName.value`（`editor.js`）— 軽い繰り返し**
-
-近い範囲に 3 回現れる。今回 1 つ増えた。名前を付ければ済む程度。
-
-## テストの評価
-
-- 良い点: 単体テストの `describe` が振る舞いの文で書かれ、レシーバーは `upload` を差し替えて通信なしで検査している。失敗（`null` と例外の両方）、順番、目印、型による有無が押さえられている。描画器のテストは、`put` の結果を値・通知・画像の見た目の 3 つで確かめている。
-- 時間への依存: `settle()`（`setTimeout(0)`）と、順番のテストの 20ms の遅延に対する 80ms の待ち。レシーバーが処理の完了を返さないため。負荷の高い環境で不安定になりうる。
-- 受け入れテストの `dropImages` は、合成した `drop` イベントだけを起こす。実際のドラッグで必要な `dragover` の `preventDefault`（これが無いとブラウザは `drop` を起こさない）は、単体テストでしか確かめられていない。失敗の知らせも受け入れテストには無い。
-- 抜けている場合: アップロード中の記事・入力モードの切り替え、続けてのドロップ、ファイル以外のドロップ、読めない並びへのドロップ、`mdFile` を 1 回だけ読むこと（コメントにはあるが、テストは 1 枚でしか見ていない）。
+- 受け入れテスト用のカテゴリーシステム（`acceptance-frontmatter-form`、`auto_generate: false`）が、リポジトリのルートの設定に入った。既に同じ置き場所の項目の定義が入っているので流儀には沿うが、テスト用の設定がサンプルの設定に積み上がっていく。`auto_generate: false` でページは生成されないことは `afterIndexing` で確かめた。
 
 ## 直す順の提案
 
-1. 再描画をまたいだ `put` を扱う（入れ先が無くなったら知らせる、またはアップロード中は欄を作りなおさせない）。
-2. 読めない並びの欄では、ドロップを受けない。
-3. 追加の手順を 1 つの名前つきの関数にして、本文用と欄用で共有する。あわせて、続けてのドロップを順に並べ、`drop` でもファイルかどうかを見る。
-4. 失敗の原因を `console` に残す。知らせに `role="alert"` を付け、クラスを定義の問題と分ける。
+1. 候補を作る側でも `>` を含む階層名を弾く（または候補に出さない）。つなぐ／割る処理をレジストリの関数に一本化すれば、重複 1 と合わせて片づく。
+2. `StyledValueList` の `emptyStyle` を省いたときの挙動を決める（既定をリストにするなら `indent` を与える）。JSDoc の食い違いも直す。
+3. 数字の階層をフォームでも読めるようにするか、読まない理由をコードに書く。
+4. `hierarchyToText` / `textToHierarchy` の使っていない `typeName` を外すか、型の決まりに配線する。
+5. 余裕があれば、`candidates` の中の絞り込み規則に名前を付ける。

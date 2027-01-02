@@ -3,6 +3,7 @@ import assert from 'node:assert'
 import {
   controlOf, canRead, toFieldValue, toFileText, completionTargetOf, isListValue, toListValue,
   isKnownFieldType, fieldTypeNames, allowsMultiple, showsImage, acceptsImageDrop,
+  showsAsHierarchy, hierarchyToText, textToHierarchy, isTypingHierarchy, matchesTypedHierarchy,
 } from '../../packages/editor/js/fieldTypeRegistry.js'
 
 describe('項目の型レジストリは、型の名前から、その型の欄の形を答えることができる', () => {
@@ -14,7 +15,7 @@ describe('項目の型レジストリは、型の名前から、その型の欄�
   })
 
   it('用意されている型の名前を挙げ、知っている型かどうかを答える', () => {
-    assert.deepStrictEqual(fieldTypeNames(), ['string', 'image', 'number', 'boolean', 'date'])
+    assert.deepStrictEqual(fieldTypeNames(), ['string', 'image', 'number', 'boolean', 'date', 'category'])
     assert.strictEqual(isKnownFieldType('date'), true)
     assert.strictEqual(isKnownFieldType('datee'), false)
     // Object が生まれつき持っている名前を、型として数えない
@@ -25,8 +26,8 @@ describe('項目の型レジストリは、型の名前から、その型の欄�
     assert.strictEqual(controlOf('datee'), 'text')
   })
 
-  it('値を何個も並べられない型は、真偽だけ', () => {
-    assert.deepStrictEqual(fieldTypeNames().filter(name => !allowsMultiple(name)), ['boolean'])
+  it('値を何個も並べられない型は、真偽とカテゴリー', () => {
+    assert.deepStrictEqual(fieldTypeNames().filter(name => !allowsMultiple(name)), ['boolean', 'category'])
   })
 
   it('画像の見た目を添える型は、画像だけ', () => {
@@ -68,7 +69,7 @@ describe('項目の型レジストリは、ファイルに書いてある文字�
   })
 
   it('どの型でも、何も書いていない値は読める', () => {
-    assert.deepStrictEqual(fieldTypeNames().map(name => canRead(name, '')), [true, true, true, true, true])
+    assert.ok(fieldTypeNames().every(name => canRead(name, '')))
   })
 })
 
@@ -134,5 +135,77 @@ describe('項目の型レジストリは、その型の欄で働く補完対象�
       ['string', 'number', 'boolean', 'date', 'datee'].map(completionTargetOf),
       [null, null, null, null, null],
     )
+  })
+})
+
+describe('項目の型レジストリは、階層の並びを、階層をつないだ1行の文字にすることができる', () => {
+  it('カテゴリーの型は、階層をつないだ1行の欄で出す型である（ほかの型は違う）', () => {
+    assert.deepStrictEqual(
+      ['category', 'string', 'image', 'number', 'boolean', 'date', 'datee'].map(showsAsHierarchy),
+      [true, false, false, false, false, false, false],
+    )
+  })
+  it('階層の並びを、` > ` でつないだ1行の文字にする', () => {
+    assert.strictEqual(hierarchyToText('category', ['Book', 'Art', 'Painting']), 'Book > Art > Painting')
+    assert.strictEqual(hierarchyToText('category', ['Book']), 'Book')
+    assert.strictEqual(hierarchyToText('category', []), '')
+  })
+  it('階層の名前は、文字か数字。1行につなぐと読み戻せない名前（空の名前、`>` を含む名前）は、階層の値ではないと見分ける', () => {
+    assert.deepStrictEqual(
+      ['Art', 'Contemporary Art', 2024, '', '  ', 'A > B', null, true].map(value => isListValue('category', value)),
+      [true, true, true, false, false, false, false, false],
+    )
+  })
+  it('数字の名前は、文字に直してつなぐ', () => {
+    assert.strictEqual(hierarchyToText('category', ['Art', 2024]), 'Art > 2024')
+  })
+  it('階層をつないだ1行の欄で出さない型では、つなげない（誤って呼ばれたら、その旨を知らせる）', () => {
+    assert.throws(() => hierarchyToText('string', ['a', 'b']), /階層をつないだ1行の欄で出す型ではありません/)
+    assert.throws(() => textToHierarchy('datee', 'a > b'), /階層をつないだ1行の欄で出す型ではありません/)
+  })
+  it('カテゴリーの型の欄では、カテゴリーの補完対象が働く', () => {
+    assert.strictEqual(completionTargetOf('category'), 'category')
+  })
+  it('カテゴリーの型は、値を何個も並べる項目にはできない（1つの記事に付くカテゴリーパスは1つ）', () => {
+    assert.strictEqual(allowsMultiple('category'), false)
+  })
+})
+
+describe('項目の型レジストリは、階層をつないだ1行の文字を、階層の並びにすることができる', () => {
+  it('`>` で区切って、階層の並びにする（前後の空白は除く）', () => {
+    assert.deepStrictEqual(textToHierarchy('category', 'Book > Art > Painting'), ['Book', 'Art', 'Painting'])
+    assert.deepStrictEqual(textToHierarchy('category', 'Book>Contemporary Art'), ['Book', 'Contemporary Art'])
+  })
+  it('打ちかけで名前の無い階層は、並びに入れない', () => {
+    assert.deepStrictEqual(textToHierarchy('category', 'Book > '), ['Book'])
+    assert.deepStrictEqual(textToHierarchy('category', ' > Art'), ['Art'])
+    assert.deepStrictEqual(textToHierarchy('category', ''), [])
+  })
+  it('つないだ文字を読み戻すと、もとの階層の並びになる', () => {
+    const levels = ['Book', 'Art', 'Painting']
+    assert.deepStrictEqual(textToHierarchy('category', hierarchyToText('category', levels)), levels)
+  })
+})
+
+describe('項目の型レジストリは、階層をつないで打っている途中の文字が、階層の並びの先頭から合うかを見分けることができる', () => {
+  const levels = ['Book', 'Art', 'Painting']
+  it('区切りの記号を打っていれば、階層をつないで打っている途中とみなす', () => {
+    assert.strictEqual(isTypingHierarchy('category', 'Book > A'), true)
+    assert.strictEqual(isTypingHierarchy('category', 'Book >'), true)
+    assert.strictEqual(isTypingHierarchy('category', 'Book A'), false)
+  })
+  it('打ち終えた階層は名前がそのまま、打ちかけの最後の階層は名前の先頭に合えば、合う（大文字小文字は区別しない）', () => {
+    assert.strictEqual(matchesTypedHierarchy('category', 'Book > Art > P', levels), true)
+    assert.strictEqual(matchesTypedHierarchy('category', 'book>art>painting', levels), true)
+    assert.strictEqual(matchesTypedHierarchy('category', 'Book > ', levels), true)
+  })
+  it('打ち終えた階層の名前が違う、途中から打っている、並びより深く打っている、のどれも合わない', () => {
+    assert.strictEqual(matchesTypedHierarchy('category', 'Book > Ar > P', levels), false)
+    assert.strictEqual(matchesTypedHierarchy('category', 'Art > P', levels), false)
+    assert.strictEqual(matchesTypedHierarchy('category', 'Book > Art > Painting > Oil', levels), false)
+    assert.strictEqual(matchesTypedHierarchy('category', 'Book > Art > P', ['Book', 'Contemporary Art']), false)
+  })
+  it('数字の名前の階層とも比べられる', () => {
+    assert.strictEqual(matchesTypedHierarchy('category', 'Art > 20', ['Art', 2024]), true)
   })
 })

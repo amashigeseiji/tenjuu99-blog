@@ -165,3 +165,61 @@ describe('項目書き戻し器は、数字の値を、数字のまま書き戻�
     assert.strictEqual(rewrite(source, [2020, 2021]), source)
   })
 })
+
+describe('項目書き戻し器は、値の無かった項目に、階層の並びを1行の配列で書くことができる', () => {
+  /** 名前で指した項目に、階層の並び（値が無かったら1行の配列で書くもの）を入れた全文 */
+  const rewrite = (source, name, values) => {
+    const split = splitFrontmatterFields(source)
+    return composeArticle(split, { [indexOf(split, name)]: { values, emptyStyle: 'inline' } }, split.body)
+  }
+  it('値の無かった項目には、1行の配列で書く', () => {
+    const source = '---\ntitle: 本\ncategory:\n---\n本文'
+    const result = rewrite(source, 'category', ['Book', 'Art', 'Painting'])
+    assert.strictEqual(result, '---\ntitle: 本\ncategory: ["Book", "Art", "Painting"]\n---\n本文')
+    assert.deepStrictEqual(parseFrontmatter(result).category, ['Book', 'Art', 'Painting'])
+  })
+  it('もとが1行の配列なら1行の配列、リストならリストのまま書く', () => {
+    assert.strictEqual(
+      rewrite('---\ncategory: ["Book", "Art"]\n---\n', 'category', ['Book', 'Art', 'Sculpture']),
+      '---\ncategory: ["Book", "Art", "Sculpture"]\n---\n',
+    )
+    assert.strictEqual(
+      rewrite('---\ncategory:\n  - Book\n  - Art\n---\n', 'category', ['Book', 'Craft']),
+      '---\ncategory:\n  - Book\n  - Craft\n---\n',
+    )
+  })
+  it('書き換えられていなければ、書いてあったとおりに残す', () => {
+    const untouched = '---\ncategory:   ["Book","Art"]\nempty:\n---\n'
+    assert.strictEqual(rewrite(untouched, 'category', ['Book', 'Art']), untouched)
+    assert.strictEqual(rewrite(untouched, 'empty', []), untouched)
+  })
+})
+
+describe('項目書き戻し器は、値の無かった項目に、階層の並びを1行の配列で書くことができる（境目）', () => {
+  const compose = (source, name, edit) => {
+    const split = splitFrontmatterFields(source)
+    return composeArticle(split, { [indexOf(split, name)]: edit }, split.body)
+  }
+  it('書き方が添えられていなければ、値の無かった項目には、値の並びだけを渡したときと同じくリストで書く', () => {
+    const source = '---\ncategory:\n---\n'
+    assert.strictEqual(compose(source, 'category', { values: ['Book', 'Art'] }), '---\ncategory:\n  - Book\n  - Art\n---\n')
+    assert.strictEqual(compose(source, 'category', { values: ['Book', 'Art'] }), compose(source, 'category', ['Book', 'Art']))
+  })
+  it('値の並びの無いものを渡されたら、書いてあったとおりに残す', () => {
+    const source = '---\ncategory: ["Book"]\n---\n'
+    assert.strictEqual(compose(source, 'category', { emptyStyle: 'inline' }), source)
+  })
+  it('値をすべて消すと、1行の配列は空の配列、リストは値の無い項目になる', () => {
+    const cleared = { values: [], emptyStyle: 'inline' }
+    assert.strictEqual(compose('---\ncategory: ["Book", "Art"]\n---\n', 'category', cleared), '---\ncategory: []\n---\n')
+    assert.strictEqual(compose('---\ncategory:\n  - Book\n---\n', 'category', cleared), '---\ncategory:\n---\n')
+  })
+  it('数字で書いてある名前は、欄の文字と名前として比べる（同じ名前なら、書いてあったとおりに残す）', () => {
+    const source = '---\ncategory: ["Art", 2024]\n---\n'
+    assert.strictEqual(compose(source, 'category', { values: ['Art', '2024'], emptyStyle: 'inline' }), source)
+    assert.strictEqual(
+      compose(source, 'category', { values: ['Art', '2025'], emptyStyle: 'inline' }),
+      '---\ncategory: ["Art", "2025"]\n---\n',
+    )
+  })
+})

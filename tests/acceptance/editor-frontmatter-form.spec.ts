@@ -717,8 +717,9 @@ test.describe('US-02: 既にある画像を、パスを調べずに本文に入�
   })
 })
 
-// 維持される既存の行為: act-0003（ドロップする場所が、フロントマターの画像の項目の欄でも）
-// 既存 witness: tests/acceptance/editor-realtime-preview.spec.ts#US-02: 画像挿入後にプレビューでその場で確認できる
+// act-0032（作成者は、手元の画像を、フロントマターの画像の項目に、その場でサイトに追加して入れられる）の witness。
+// はじめは act-0003（本文へのドロップ）の広がりとして置いたので、表題はそのときのまま
+// （表題は台帳の witness のアンカーなので、変えるときは台帳と一緒に直す）。
 test.describe('US-02: 画像挿入後にプレビューでその場で確認できる（フロントマターの画像の項目の欄でも）', () => {
   test('画像の項目の欄に画像をドロップすると、サイトに追加され、プレビューでその場で確認できる', async ({ page }) => {
     // Given: 作成者がフォームモードで記事を開いている（cover は画像の型の項目）
@@ -738,5 +739,143 @@ test.describe('US-02: 画像挿入後にプレビューでその場で確認で�
 
     // And: プレビューでその場で確認できる
     await expect.poll(() => previewHtml(page)).toMatch(/dropped-single\.\w+/)
+  })
+})
+
+// ─── US-02: 既にあるカテゴリーを、表記を確かめずに記事に付ける ─────────────
+
+test.describe('US-02: 既にあるカテゴリーを、表記を確かめずに記事に付ける', () => {
+  // blog.json: この置き場所の category はカテゴリーの型の項目で、この置き場所がひとつのカテゴリーシステムになっている
+  const nextArticle = `${workDir}/category-next.md`
+  const categoryField = (page: Page) => field(page, 'category')
+  const option = (page: Page, name: string) => completionWindow(page).getByRole('option', { name, exact: true })
+
+  test.beforeAll(async () => {
+    // 同じ体系の別の記事に、カテゴリー Book > Art > Painting が付いている
+    fs.writeFileSync(path.join(pagesDir, 'category-peer.md'), '---\ntitle: 同じ体系の別の記事\ncategory: ["Book", "Art", "Painting"]\n---\n')
+  })
+
+  test('シナリオ 1: 既にあるカテゴリーを、階層まるごと選ぶ', async ({ page }) => {
+    // Given: 同じ体系の別の記事に、カテゴリー Book > Art > Painting が付いている。フォームモードで記事を開いている
+    await openWorkArticle(page, '---\ntitle: 本\ncategory:\n---\n本文\n')
+    await switchToForm(page)
+
+    // When: カテゴリーの欄に `pain` と打つ
+    await categoryField(page).focus()
+    await page.keyboard.type('pain')
+
+    // Then: `Book > Art > Painting` が候補として出る
+    await expect(option(page, 'Book > Art > Painting')).toBeVisible()
+
+    // When: 上下キーで選んで Enter を押す
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('Enter')
+
+    // Then: 欄の中身が `Book > Art > Painting` に置き換わる
+    await expect(categoryField(page)).toHaveValue('Book > Art > Painting')
+    await expect(completionWindow(page)).toBeHidden()
+
+    // And: 保存されたファイルには `category: ["Book", "Art", "Painting"]` の形で書かれている
+    await expect.poll(savedFile).toBe('---\ntitle: 本\ncategory: ["Book", "Art", "Painting"]\n---\n本文\n')
+  })
+
+  test('シナリオ 2: 新しいカテゴリーを打って入れる', async ({ page }) => {
+    // Given: フォームモードで記事を開いている
+    await openWorkArticle(page, '---\ntitle: 本\ncategory:\n---\n本文\n')
+    await switchToForm(page)
+
+    // When: カテゴリーの欄に、まだ使われていない `Book > Art > Printmaking` を最後まで打つ
+    await categoryField(page).focus()
+    await page.keyboard.type('Book > Art > Printmaking')
+
+    // Then: 合う候補が無くなったところで候補は消え、打った文字がそのまま欄に残る
+    await expect(categoryField(page)).toHaveValue('Book > Art > Printmaking')
+    await expect(completionWindow(page)).toBeHidden()
+
+    // And: 保存されたファイルには `category: ["Book", "Art", "Printmaking"]` の形で書かれている
+    await expect.poll(savedFile).toBe('---\ntitle: 本\ncategory: ["Book", "Art", "Printmaking"]\n---\n本文\n')
+
+    // When: 同じ体系の別の記事を開き、カテゴリーの欄に `print` と打つ
+    const nextContent = '---\ntitle: 次の本\ncategory:\n---\n'
+    fs.writeFileSync(path.join(pagesDir, 'category-next.md'), nextContent)
+    await gotoWithRetry(page, `/editor?md=${nextArticle}`)
+    await expect(fullTextarea(page)).toHaveValue(nextContent)
+    await switchToForm(page)
+    await categoryField(page).focus()
+    await page.keyboard.type('print')
+
+    // Then: `Book > Art > Printmaking` が候補として出る
+    await expect(option(page, 'Book > Art > Printmaking')).toBeVisible()
+  })
+
+  test('シナリオ 3: 候補を選んでから末尾を書き換える', async ({ page }) => {
+    // Given: フォームモードで記事を開いている
+    await openWorkArticle(page, '---\ntitle: 本\ncategory:\n---\n本文\n')
+    await switchToForm(page)
+
+    // When: カテゴリーの欄で `Book > Art > Painting` を候補から選び、末尾の `Painting` を `Sculpture` に書き換える
+    await categoryField(page).focus()
+    await page.keyboard.type('pain')
+    await expect(option(page, 'Book > Art > Painting')).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect(categoryField(page)).toHaveValue('Book > Art > Painting')
+    for (let i = 0; i < 'Painting'.length; i++) await page.keyboard.press('Backspace')
+    await page.keyboard.type('Sculpture')
+
+    // Then: 保存されたファイルには `category: ["Book", "Art", "Sculpture"]` の形で書かれている
+    await expect(categoryField(page)).toHaveValue('Book > Art > Sculpture')
+    await expect.poll(savedFile).toBe('---\ntitle: 本\ncategory: ["Book", "Art", "Sculpture"]\n---\n本文\n')
+  })
+
+  test('シナリオ 4: 別の体系のカテゴリーは候補に出ない', async ({ page }) => {
+    // Given: 別の体系の記事（src-sample/pages/tech/）に、カテゴリー Tech > Frontend が付いている
+    const techCandidates = await (await page.request.get(`/get_category_candidates?path=${encodeURIComponent('tech/new.md')}`)).json()
+    expect(techCandidates.categories).toContainEqual(['Tech', 'Frontend'])
+    // And: フォームモードで、その体系に属さない記事を開いている
+    await openWorkArticle(page, '---\ntitle: 本\ncategory:\n---\n本文\n')
+    await switchToForm(page)
+
+    // When: カテゴリーの欄に `front` と打つ
+    await categoryField(page).focus()
+    await page.keyboard.type('front')
+
+    // Then: `Tech > Frontend` は候補に出ない
+    await expect(categoryField(page)).toHaveValue('front')
+    const ownCandidates = await (await page.request.get(`/get_category_candidates?path=${encodeURIComponent(workArticle)}`)).json()
+    expect(ownCandidates.categories).toContainEqual(['Book', 'Art', 'Painting'])
+    expect(ownCandidates.categories.flat()).not.toContain('Tech')
+    await expect(option(page, 'Tech > Frontend')).toHaveCount(0)
+    // （同じ体系のカテゴリーは、同じ欄で候補に出る）
+    await categoryField(page).fill('')
+    await page.keyboard.type('pain')
+    await expect(option(page, 'Book > Art > Painting')).toBeVisible()
+    await expect(option(page, 'Tech > Frontend')).toHaveCount(0)
+  })
+
+  test('シナリオ 5: 選ばずに打ち続けられる', async ({ page }) => {
+    // Given: カテゴリーの欄に候補が出ている
+    await openWorkArticle(page, '---\ntitle: 本\ncategory:\n---\n本文\n')
+    await switchToForm(page)
+    await categoryField(page).focus()
+    await page.keyboard.type('pa')
+    await expect(completionWindow(page)).toBeVisible()
+
+    // When: 候補を選ばずに打ち続ける
+    await page.keyboard.type('per')
+
+    // Then: 打った文字がそのまま欄に入る
+    await expect(categoryField(page)).toHaveValue('paper')
+    await expect(completionWindow(page)).toBeHidden()
+
+    // When: （候補が出ているところで）Escape を押す
+    await categoryField(page).fill('')
+    await page.keyboard.type('pain')
+    await expect(completionWindow(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    // Then: 候補が消え、欄の中身は変わらない
+    await expect(completionWindow(page)).toBeHidden()
+    await expect(categoryField(page)).toHaveValue('pain')
   })
 })

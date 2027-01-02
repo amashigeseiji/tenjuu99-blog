@@ -1,4 +1,4 @@
-import { buildCategoryTree } from './category.js'
+import { buildCategoryTree, categorySystemsOf, isInCategorySystem } from './category.js'
 
 /**
  * 記事名配列を perPage 件ずつのページ配列に分割する
@@ -92,17 +92,9 @@ function buildVirtualPage(url, categoryData, children, currentPage, totalPages, 
 // @vocab: ページネーション
 // @test: tests/category/category-pagination.test.js
 function generateCategoryPages(allData, categoryConfig, config) {
-  const pathFilter = categoryConfig.path_filter || ''
-  let filteredData = allData
-
-  if (pathFilter) {
-    filteredData = {}
-    for (const [name, page] of Object.entries(allData)) {
-      if (name.startsWith(pathFilter)) {
-        filteredData[name] = page
-      }
-    }
-  }
+  const filteredData = Object.fromEntries(
+    Object.entries(allData).filter(([name]) => isInCategorySystem(name, categoryConfig))
+  )
 
   const treeConfig = { category: categoryConfig }
   const tree = buildCategoryTree(filteredData, treeConfig)
@@ -153,9 +145,7 @@ function generateCategoryPages(allData, categoryConfig, config) {
 // @vocab: ビルド
 // @test: tests/category/category-indexer.test.js
 export async function afterIndexing(allData, config) {
-  const categorySystems = config.categories
-    ? config.categories
-    : (config.category ? [config.category] : [])
+  const categorySystems = categorySystemsOf(config)
 
   for (const categoryConfig of categorySystems) {
     if (categoryConfig.auto_generate === false) {

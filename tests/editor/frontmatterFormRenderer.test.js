@@ -515,3 +515,61 @@ describe('フォーム描画器は、画像の型の項目の欄を、画像を�
     assert.strictEqual(noteOf().hidden, true)
   })
 })
+
+describe('フォーム描画器は、カテゴリーの型の項目を、階層をつないだ1行の欄として出すことができる', () => {
+  const category = typed('category')
+  it('1行の配列でもリストでも、階層をつないだ文字の入った1行の欄で出す', () => {
+    const { container, render } = setup()
+    render(fieldsOf('category: ["Book", "Art", "Painting"]'), () => category)
+    assert.strictEqual(partsOf(container.children[0]).value.type, 'text')
+    assert.strictEqual(partsOf(container.children[0]).value.value, 'Book > Art > Painting')
+    render(fieldsOf('category:\n  - Book\n  - Art'), () => category)
+    assert.strictEqual(partsOf(container.children[0]).value.value, 'Book > Art')
+  })
+  it('値の無い項目は、空の欄で出す', () => {
+    const { container, render } = setup()
+    render(fieldsOf('category:'), () => category)
+    assert.strictEqual(partsOf(container.children[0]).value.value, '')
+    assert.strictEqual(findAll(container, 'frontmatter-field-note').length, 0)
+  })
+  it('書き換えると、階層の並びを使い手に知らせる（値が無かったら1行の配列で書くもの）', () => {
+    const { render } = setup()
+    const [entry] = render(fieldsOf('category: ["Book", "Art", "Painting"]'), () => category)
+    const heard = []
+    entry.onChange(value => heard.push(value))
+    entry.input.value = 'Book > Art > Sculpture'
+    entry.input.dispatchEvent(new Event('input', { bubbles: true }))
+    assert.deepStrictEqual(heard, [{ values: ['Book', 'Art', 'Sculpture'], emptyStyle: 'inline' }])
+  })
+  it('数字で書いてある名前も、階層の名前として出す（サイトを作る側と同じ読み方）', () => {
+    const { container, render } = setup()
+    render(fieldsOf('category: ["Art", 2024]'), () => category)
+    assert.strictEqual(partsOf(container.children[0]).value.value, 'Art > 2024')
+    assert.strictEqual(findAll(container, 'frontmatter-field-note').length, 0)
+  })
+  it('値の無い項目の欄に打つと、打ったところまでの階層の並びを知らせる', () => {
+    const { render } = setup()
+    const [entry] = render(fieldsOf('category:'), () => category)
+    const heard = []
+    entry.onChange(value => heard.push(value.values))
+    for (const text of ['Book', 'Book > ', 'Book > Art']) {
+      entry.input.value = text
+      entry.input.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    assert.deepStrictEqual(heard, [['Book'], ['Book'], ['Book', 'Art']])
+  })
+  it('欄で、カテゴリーの補完対象が働くようにする', () => {
+    const { render } = setup()
+    const [entry] = render(fieldsOf('category: ["Book"]'), () => category)
+    assert.strictEqual(entry.completion.input, entry.input)
+    assert.strictEqual(entry.completion.target, 'category')
+    assert.strictEqual(entry.drop, null)
+  })
+  it('階層の並びとして読めない値は、書いてあるとおりの文字の欄で出し、その旨を添える', () => {
+    const { container, render } = setup()
+    const entries = render(fieldsOf('a: Book\nb: ["A > B", "C"]\nc: ["Art", ""]'), () => category)
+    assert.deepStrictEqual(container.children.map(row => partsOf(row).value.value), ['Book', '["A > B", "C"]', '["Art", ""]'])
+    assert.deepStrictEqual(container.children.map(row => findAll(row, 'frontmatter-field-note').length), [1, 1, 1])
+    assert.deepStrictEqual(entries.map(entry => entry.completion), [null, null, null])
+  })
+})

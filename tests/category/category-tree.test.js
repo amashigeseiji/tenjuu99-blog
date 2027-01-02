@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { buildCategoryTree, getCategoryTree, getCategoryPages, getCategoryPagesRecursive } from '../../packages/category/helper/category.js';
+import {
+  buildCategoryTree, getCategoryTree, getCategoryPages, getCategoryPagesRecursive,
+  normalizeCategoryPath, categorySystemsOf, isInCategorySystem,
+} from '../../packages/category/helper/category.js';
 
 // ========================================
 // buildCategoryTree関数のテスト
@@ -509,4 +512,23 @@ test('getCategoryPagesRecursive - 空配列の引数では全カテゴリーの�
     getCategoryPagesRecursive([], data).map(page => page.name),
     ['art/sample', 'tech/sample']
   );
+});
+
+test('normalizeCategoryPath - カテゴリー名として使える要素だけに整える', () => {
+  assert.deepStrictEqual(normalizeCategoryPath(['Art', '', 2024, null, 'Painting']), ['Art', '2024', 'Painting']);
+  assert.deepStrictEqual(normalizeCategoryPath('Art'), []);
+});
+
+test('categorySystemsOf - categories があればそれを、無ければ category を1つのカテゴリーシステムとして返す', () => {
+  const books = { name: 'books', path_filter: 'book/' };
+  const single = { template: 'category.html' };
+  assert.deepStrictEqual(categorySystemsOf({ categories: [books], category: single }), [books]);
+  assert.deepStrictEqual(categorySystemsOf({ category: single }), [single]);
+  assert.deepStrictEqual(categorySystemsOf({}), []);
+});
+
+test('isInCategorySystem - path_filter がページ名の先頭に合うページだけが対象範囲に入る', () => {
+  assert.strictEqual(isInCategorySystem('book/after-rain', { path_filter: 'book/' }), true);
+  assert.strictEqual(isInCategorySystem('article/news', { path_filter: 'book/' }), false);
+  assert.strictEqual(isInCategorySystem('article/news', {}), true);
 });
