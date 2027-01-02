@@ -434,3 +434,56 @@ draft: false
   assert.deepStrictEqual(result.tags, ['javascript', 'testing']);
   assert.strictEqual(result.draft, false);
 });
+
+describe('ダブルクォートの文字列は、1行で完結する値と複数行の値を読み分けられる', () => {
+  /**
+   * フロントマターの中身だけを渡して値を取り出す
+   * @param {string} body - 区切りを除いたフロントマターの中身
+   * @returns {Object<string, unknown>} フィールドの値
+   */
+  const values = (body) => parseFrontmatter(`---\n${body}\n---\n# 本文`)
+
+  it('\\" を含む1行の値は、後続のキーを飲み込まない', () => {
+    const result = values('title: "\\"Hello\\" world"\ntags: ["a"]\nurl: /x')
+    assert.strictEqual(result.title, '"Hello" world')
+    assert.deepStrictEqual(result.tags, ['a'])
+    assert.strictEqual(result.url, '/x')
+  })
+  it('閉じクォートの後ろに文字が続く値は、その行だけの文字列になる', () => {
+    const result = values('title: "foo" bar\nurl: /x\nsummary: "s"')
+    assert.strictEqual(result.title, '"foo" bar')
+    assert.strictEqual(result.url, '/x')
+    assert.strictEqual(result.summary, 's')
+  })
+  it('閉じ忘れた値は最初の1行だけを残し、後続のキーを失わない', () => {
+    const result = values('description: "abc\ntitle: T\ntags: ["a"]')
+    assert.strictEqual(result.description, '"abc')
+    assert.strictEqual(result.title, 'T')
+    assert.deepStrictEqual(result.tags, ['a'])
+  })
+  it('複数行の値は改行を保った文字列になる', () => {
+    const result = values('description: "これは\n複数行にわたる\n説明文です"\ntitle: T')
+    assert.strictEqual(result.description, 'これは\n複数行にわたる\n説明文です')
+    assert.strictEqual(result.title, 'T')
+  })
+  it('複数行の値でも、エスケープは1行の値と同じく解釈される', () => {
+    const result = values('description: "a\\tb\nc \\"d\\""\ntitle: T')
+    assert.strictEqual(result.description, 'a\tb\nc "d"')
+    assert.strictEqual(result.title, 'T')
+  })
+  it('行末が \\" の行では複数行の値は終わらない', () => {
+    const result = values('description: "a\nb \\"\nc"\ntitle: T')
+    assert.strictEqual(result.description, 'a\nb "\nc')
+    assert.strictEqual(result.title, 'T')
+  })
+  it('中にエスケープされていない " があっても、外側のクォートは外れる', () => {
+    const result = values('description: "彼は\n"やあ" と言った\nおわり"\ntitle: T')
+    assert.strictEqual(result.description, '彼は\n"やあ" と言った\nおわり')
+    assert.strictEqual(result.title, 'T')
+  })
+  it('CRLF 改行の複数行の値も読める', () => {
+    const result = parseFrontmatter('---\r\ndescription: "a\r\nb"\r\ntitle: T\r\n---\r\n# 本文')
+    assert.strictEqual(result.description, 'a\nb')
+    assert.strictEqual(result.title, 'T')
+  })
+})
