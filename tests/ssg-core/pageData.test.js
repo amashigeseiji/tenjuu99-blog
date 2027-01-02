@@ -632,3 +632,54 @@ describe('フロントマターのキーは小文字にして保存される', (
     assert.strictEqual(result.Title, undefined)
   })
 })
+
+describe('複数行に分けて書いた JSON の配列・オブジェクトを読める', () => {
+  /**
+   * フロントマターの中身だけを渡して値を取り出す
+   * @param {string} body - 区切りを除いたフロントマターの中身
+   * @returns {Object<string, unknown>} フィールドの値
+   */
+  const values = (body) => parseFrontmatter(`---\n${body}\n---\n# 本文`)
+
+  it('複数行の配列を読める', () => {
+    const result = values('tags: [\n  "a",\n  "b"\n]\ntitle: T')
+    assert.deepStrictEqual(result.tags, ['a', 'b'])
+    assert.strictEqual(result.title, 'T')
+  })
+  it('複数行のオブジェクトを読める', () => {
+    const result = values('meta: {\n  "author": "名前",\n  "nested": {"year": 2024}\n}\ntitle: T')
+    assert.deepStrictEqual(result.meta, { author: '名前', nested: { year: 2024 } })
+    assert.strictEqual(result.title, 'T')
+  })
+  it('最初の行に要素がある配列も読める', () => {
+    const result = values('tags: ["a",\n  "b"]\ntitle: T')
+    assert.deepStrictEqual(result.tags, ['a', 'b'])
+    assert.strictEqual(result.title, 'T')
+  })
+  it('閉じ忘れた配列は最初の1行を文字列として残し、次のキーから通常どおり読む', () => {
+    const result = values('tags: [\n  "a",\n  "b"\ntitle: T\nurl: /x')
+    assert.strictEqual(result.tags, '[')
+    assert.strictEqual(result.title, 'T')
+    assert.strictEqual(result.url, '/x')
+  })
+  it('閉じられないまま末尾に達した配列は最初の1行を文字列として残す', () => {
+    const result = values('title: T\ntags: [\n  "a",')
+    assert.strictEqual(result.tags, '[')
+    assert.strictEqual(result.title, 'T')
+  })
+  it('[ で始まるだけの1行の値は文字列のまま', () => {
+    const result = values('title: [告知] 新刊のお知らせ\nurl: /x')
+    assert.strictEqual(result.title, '[告知] 新刊のお知らせ')
+    assert.strictEqual(result.url, '/x')
+  })
+  it('{ で始まるだけの1行の値は文字列のまま', () => {
+    const result = values('title: {仮} タイトル\nurl: /x')
+    assert.strictEqual(result.title, '{仮} タイトル')
+    assert.strictEqual(result.url, '/x')
+  })
+  it('CRLF 改行の複数行の配列も読める', () => {
+    const result = parseFrontmatter('---\r\ntags: [\r\n  "a",\r\n  "b"\r\n]\r\ntitle: T\r\n---\r\n# 本文')
+    assert.deepStrictEqual(result.tags, ['a', 'b'])
+    assert.strictEqual(result.title, 'T')
+  })
+})
