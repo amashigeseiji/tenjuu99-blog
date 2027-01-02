@@ -543,3 +543,35 @@ describe('url を先頭スラッシュなしで書いても、url・full_url・_
     assert.strictEqual(result.__output, '/test.html')
   })
 })
+
+describe('パスにドットがあっても、name と __filetype は最後のドットで切り分けられる', () => {
+  it('ディレクトリ名にドットがあっても、name はパス全体（拡張子なし）になる', () => {
+    const result = makePageData('v1.2/notes.md', '本文')
+    assert.strictEqual(result.name, 'v1.2/notes')
+    assert.strictEqual(result.__filetype, 'md')
+    assert.strictEqual(result.url, '/v1.2/notes')
+    assert.strictEqual(result.__output, '/v1.2/notes.html')
+  })
+  it('ファイル名に複数のドットがあっても、最後のドットより後ろだけが拡張子になる', () => {
+    const result = makePageData('foo.bar.md', '---\ntitle: テスト\n---\n本文')
+    assert.strictEqual(result.name, 'foo.bar')
+    assert.strictEqual(result.__filetype, 'md')
+    assert.strictEqual(result.url, '/foo.bar')
+    assert.strictEqual(result.__output, '/foo.bar.html')
+  })
+  it('ドットが1つだけのファイル名の結果は変わらない', () => {
+    const result = makePageData('post/1.md', '本文')
+    assert.strictEqual(result.name, 'post/1')
+    assert.strictEqual(result.__filetype, 'md')
+  })
+  it('ドットのないファイル名では、name はファイル名そのまま、__filetype は undefined のまま', () => {
+    const result = makePageData('readme', '本文')
+    assert.strictEqual(result.name, 'readme')
+    assert.strictEqual(result.__filetype, undefined)
+  })
+  it('ディレクトリ名にだけドットがあるときは、ドットのないファイル名として扱う', () => {
+    const result = makePageData('v1.2/readme', '本文')
+    assert.strictEqual(result.name, 'v1.2/readme')
+    assert.strictEqual(result.__filetype, undefined)
+  })
+})

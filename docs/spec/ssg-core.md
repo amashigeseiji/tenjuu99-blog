@@ -34,7 +34,7 @@ url: /custom-url
 
 | 変数名 | デフォルト値 | 説明 |
 |--------|-------------|------|
-| `name` | ファイル名（拡張子なし） | ページの内部名 |
+| `name` | ファイル名（拡張子なし） | ページの内部名。ページディレクトリからの相対パスから拡張子を除いたもの（例: `post/1.md` → `post/1`） |
 | `title` | `name` の値 | ページタイトル |
 | `url` | `/${name}` | URLパス（出力先も決定する。後述）。`pages/index.md` では `/index`（`full_url` では `/`） |
 | `description` | `""`（描画時に本文先頭150文字で補われる） | ページ説明。インデックス時点（フック・ヘルパーから見える値）は空文字 |
@@ -55,6 +55,8 @@ url: /custom-url
 | `full_url` | 自動生成 | 完全なURL |
 | `__output` | 自動生成 | 出力ファイルパス（`url` から導出） |
 | `__filetype` | 拡張子 | 元ファイルの拡張子 |
+
+拡張子は、ファイル名の**最後のドット**より後ろです。ディレクトリ名やファイル名の途中にドットがあっても、そこでは切りません（`v1.2/notes.md` → `name` は `v1.2/notes`、`__filetype` は `md`／`foo.bar.md` → `name` は `foo.bar`、`__filetype` は `md`）。
 
 #### 組み込み変数の型の正規化
 
@@ -601,6 +603,7 @@ src/template/category.html                 → .cache/template/category.html（�
 | `pages/sample.md` | `/sample` |
 | `pages/post/1.md` | `/post/1` |
 | `pages/index.md` | `/index`（`full_url` は `/`、出力は `/index.html`） |
+| `pages/v1.2/notes.md` | `/v1.2/notes`（拡張子は最後のドットで切る） |
 
 ### カスタムURL
 
