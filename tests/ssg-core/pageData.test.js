@@ -562,3 +562,47 @@ describe('シングルクォートは、値の先頭と末尾の両方にある�
     assert.strictEqual(values("title: 'config.site_name'").title, 'config.site_name')
   })
 })
+
+describe('YAML リストは、インデントなしの項目や項目の間の空行があっても読める', () => {
+  /**
+   * フロントマターの中身だけを渡して値を取り出す
+   * @param {string} body - 区切りを除いたフロントマターの中身
+   * @returns {Object<string, unknown>} フィールドの値
+   */
+  const values = (body) => parseFrontmatter(`---\n${body}\n---\n# 本文`)
+
+  it('インデントなしの項目を読める', () => {
+    const result = values('tags:\n- a\n- b\ntitle: T')
+    assert.deepStrictEqual(result.tags, ['a', 'b'])
+    assert.strictEqual(result.title, 'T')
+  })
+  it('項目の間の空行でリストは終わらない', () => {
+    const result = values('tags:\n  - a\n\n  - b\n   \n  - c\ntitle: T')
+    assert.deepStrictEqual(result.tags, ['a', 'b', 'c'])
+    assert.strictEqual(result.title, 'T')
+  })
+  it('キーの行と最初の項目の間に空行があっても読める', () => {
+    const result = values('tags:\n\n- a\n- b\ntitle: T')
+    assert.deepStrictEqual(result.tags, ['a', 'b'])
+    assert.strictEqual(result.title, 'T')
+  })
+  it('リストの後に空行を挟んで通常のキーが続いても読める', () => {
+    const result = values('tags:\n- a\n\ntitle: T\nurl: /x')
+    assert.deepStrictEqual(result.tags, ['a'])
+    assert.strictEqual(result.title, 'T')
+    assert.strictEqual(result.url, '/x')
+  })
+  it('リストが最後のキーで、後ろに空行があっても読める', () => {
+    assert.deepStrictEqual(values('title: T\ntags:\n- a\n- b\n').tags, ['a', 'b'])
+  })
+  it('値が空で、後ろに項目が続かないキーは空文字のまま', () => {
+    const result = values('summary:\n\ntitle: T')
+    assert.strictEqual(result.summary, '')
+    assert.strictEqual(result.title, 'T')
+  })
+  it('CRLF 改行のリストも読める', () => {
+    const result = parseFrontmatter('---\r\ntags:\r\n- a\r\n\r\n- b\r\ntitle: T\r\n---\r\n# 本文')
+    assert.deepStrictEqual(result.tags, ['a', 'b'])
+    assert.strictEqual(result.title, 'T')
+  })
+})
