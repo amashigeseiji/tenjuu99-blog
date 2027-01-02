@@ -434,3 +434,153 @@ draft: false
   assert.deepStrictEqual(result.tags, ['javascript', 'testing']);
   assert.strictEqual(result.draft, false);
 });
+
+describe('フロントマターの終了区切りは行頭にあるものだけを認識する', () => {
+  it('--- 形式で値の途中に --- があっても、そこでフロントマターが終わらない', () => {
+    const markdown = '---\ntitle: A --- B\npublished: 2024-01-01\n---\nbody'
+
+    const result = makePageData('test.md', markdown)
+
+    assert.strictEqual(result.title, 'A --- B')
+    assert.strictEqual(result.published, '2024-01-01')
+    assert.strictEqual(result.markdown, '\nbody')
+    assert.strictEqual(result.markdown_not_parsed, '\nbody')
+  })
+
+  it('<!-- 形式で値の途中に --> があっても、そこでフロントマターが終わらない', () => {
+    const markdown = '<!--\ntitle: a --> b\npublished: 2024-01-01\n-->\nbody'
+
+    const result = makePageData('test.md', markdown)
+
+    assert.strictEqual(result.title, 'a --> b')
+    assert.strictEqual(result.published, '2024-01-01')
+    assert.strictEqual(result.markdown, '\nbody')
+  })
+
+  it('--- で始めたフロントマターは行頭の --> では終わらない', () => {
+    const markdown = '---\ntitle: A\n-->\npublished: 2024-01-01\n---\nbody'
+
+    const result = makePageData('test.md', markdown)
+
+    assert.strictEqual(result.published, '2024-01-01')
+    assert.strictEqual(result.markdown, '\nbody')
+  })
+
+  it('<!-- で始めたフロントマターは行頭の --- では終わらない', () => {
+    const markdown = '<!--\ntitle: A\n---\npublished: 2024-01-01\n-->\nbody'
+
+    const result = makePageData('test.md', markdown)
+
+    assert.strictEqual(result.published, '2024-01-01')
+    assert.strictEqual(result.markdown, '\nbody')
+  })
+
+  it('parseFrontmatter も値の途中の --- で終わらない', () => {
+    const values = parseFrontmatter('---\ntitle: A --- B\npublished: 2024-01-01\n---\nbody')
+
+    assert.strictEqual(values.title, 'A --- B')
+    assert.strictEqual(values.published, '2024-01-01')
+  })
+
+  it('空のフロントマターを認識できる', () => {
+    const result = makePageData('test.md', '---\n---\nbody')
+
+    assert.strictEqual(result.title, 'test')
+    assert.strictEqual(result.markdown, '\nbody')
+  })
+
+  it('行頭の終了区切りがなければフロントマターとして扱わず、本文を変えない', () => {
+    const markdown = '---\ntitle: A --- B\nbody'
+
+    const result = makePageData('test.md', markdown)
+
+    assert.strictEqual(result.title, 'test')
+    assert.strictEqual(result.markdown, markdown)
+  })
+
+  it('CRLF 改行でも行頭の終了区切りを認識できる', () => {
+    const result = makePageData('test.md', '---\r\ntitle: A --- B\r\n---\r\nbody')
+
+    assert.strictEqual(result.title, 'A --- B')
+    assert.strictEqual(result.markdown, '\r\nbody')
+  })
+})
+
+describe('ファイル先頭の BOM や空行を読み飛ばしてフロントマターを認識する', () => {
+  it('先頭に BOM があってもフロントマターを認識し、本文に BOM を残さない', () => {
+    const result = makePageData('test.md', '\uFEFF---\ntitle: BOMつき\n---\nbody')
+
+    assert.strictEqual(result.title, 'BOMつき')
+    assert.strictEqual(result.markdown, '\nbody')
+    assert.strictEqual(result.markdown_not_parsed, '\nbody')
+  })
+
+  it('先頭に空行があってもフロントマターを認識し、本文に先頭の空行を残さない', () => {
+    const result = makePageData('test.md', '\n\n---\ntitle: 空行つき\n---\nbody')
+
+    assert.strictEqual(result.title, '空行つき')
+    assert.strictEqual(result.markdown, '\nbody')
+  })
+
+  it('先頭に空白だけの行があってもフロントマターを認識する', () => {
+    const result = makePageData('test.md', '  \n\t\n<!--\ntitle: 空白行つき\n-->\nbody')
+
+    assert.strictEqual(result.title, '空白行つき')
+    assert.strictEqual(result.markdown, '\nbody')
+  })
+
+  it('BOM と CRLF の空行が続いていてもフロントマターを認識する', () => {
+    const result = makePageData('test.md', '\uFEFF\r\n\r\n---\r\ntitle: CRLF\r\n---\r\nbody')
+
+    assert.strictEqual(result.title, 'CRLF')
+    assert.strictEqual(result.markdown, '\r\nbody')
+  })
+
+  it('parseFrontmatter も先頭の BOM と空行を読み飛ばす', () => {
+    const values = parseFrontmatter('\uFEFF\n---\ntitle: テスト記事\n---\n# 本文')
+
+    assert.deepStrictEqual(values, { title: 'テスト記事' })
+  })
+
+  it('開始区切りの前に空白がある行はフロントマターの開始として扱わない', () => {
+    const markdown = '\n  ---\ntitle: A\n---\nbody'
+
+    const result = makePageData('test.md', markdown)
+
+    assert.strictEqual(result.title, 'test')
+    assert.strictEqual(result.markdown, markdown)
+  })
+
+  it('フロントマターがない記事の本文は BOM や先頭の空行を含めて変えない', () => {
+    const markdown = '\uFEFF\n\n# 見出し\n本文'
+
+    const result = makePageData('test.md', markdown)
+
+    assert.strictEqual(result.title, 'test')
+    assert.strictEqual(result.markdown, markdown)
+    assert.strictEqual(result.markdown_not_parsed, markdown)
+  })
+})
+
+describe('開始行ですでに閉じている <!-- --> コメントは、フロントマターの開始にならない', () => {
+  it('後ろに行頭の --> があっても、そこまでを本文から取り除かない', () => {
+    const markdown = '<!-- title: x -->\n# Body\n<!-- another comment\n-->\nTail'
+
+    const result = makePageData('test.md', markdown)
+
+    assert.strictEqual(result.markdown, markdown)
+    assert.strictEqual(result.title, 'test')
+    assert.deepStrictEqual(parseFrontmatter(markdown), {})
+  })
+  it('開始行で閉じていない <!-- --> 形式は、今までどおりフロントマターとして読める', () => {
+    const result = makePageData('test.md', '<!--\ntitle: x\n-->\n本文')
+
+    assert.strictEqual(result.title, 'x')
+    assert.strictEqual(result.markdown, '\n本文')
+  })
+  it('2行目以降の値に --> があっても、フロントマターとして読める', () => {
+    const result = makePageData('test.md', '<!--\ntitle: a --> b\n-->\n本文')
+
+    assert.strictEqual(result.title, 'a --> b')
+  })
+})
