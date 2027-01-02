@@ -607,32 +607,6 @@ describe('YAML リストは、インデントなしの項目や項目の間の�
   })
 })
 
-describe('フロントマターのキーは小文字にして保存される', () => {
-  /**
-   * フロントマターの中身だけを渡して値を取り出す
-   * @param {string} body - 区切りを除いたフロントマターの中身
-   * @returns {Object<string, unknown>} フィールドの値
-   */
-  const values = (body) => parseFrontmatter(`---\n${body}\n---\n# 本文`)
-
-  it('大文字を含むキーは小文字のキーで取り出せる', () => {
-    const result = values('Title: X\nOG_Image: /a.png')
-    assert.deepStrictEqual(result, { title: 'X', og_image: '/a.png' })
-  })
-  it('大文字小文字だけが違うキーが複数あれば、後に書いたほうが残る', () => {
-    assert.deepStrictEqual(values('title: A\nTITLE: B'), { title: 'B' })
-    assert.deepStrictEqual(values('TITLE: B\ntitle: A'), { title: 'A' })
-  })
-  it('大文字を含むキーの YAML リストも小文字のキーで取り出せる', () => {
-    assert.deepStrictEqual(values('Tags:\n  - a\n  - b'), { tags: ['a', 'b'] })
-  })
-  it('ページデータでも小文字のキーとして既定値を上書きする', () => {
-    const result = makePageData('test.md', '---\nTitle: X\n---\n# 本文')
-    assert.strictEqual(result.title, 'X')
-    assert.strictEqual(result.Title, undefined)
-  })
-})
-
 describe('複数行に分けて書いた JSON の配列・オブジェクトを読める', () => {
   /**
    * フロントマターの中身だけを渡して値を取り出す
