@@ -879,3 +879,140 @@ test.describe('US-02: 既にあるカテゴリーを、表記を確かめずに�
     await expect(categoryField(page)).toHaveValue('pain')
   })
 })
+
+// ─── US-03: サイトにあるテンプレートを、名前を調べずに記事に指定する ─────────────
+
+test.describe('US-03: サイトにあるテンプレートを、名前を調べずに記事に指定する', () => {
+  // blog.json の frontmatter_templates の、select/ の置き場所に、
+  // template: 選択の型（選択肢は default.html・csstest.html。空の選択肢は無い）、
+  // layout: 選択の型（選択肢は、空・wide・narrow）が書いてある
+  const selectArticle = `${workDir}/select/page.md`
+  const selectFile = path.join(pagesDir, 'select', 'page.md')
+  const templateField = (page: Page) => field(page, 'template')
+  /** csstest.html のテンプレートにだけある見た目の目印 */
+  const csstestMark = 'data-style-name="body-grey"'
+  /** 選択の型の項目の記事を指定の内容にして開き、フォームモードにする */
+  async function openSelectArticle(page: Page, content: string) {
+    fs.mkdirSync(path.dirname(selectFile), { recursive: true })
+    fs.writeFileSync(selectFile, content)
+    await gotoWithRetry(page, `/editor?md=${selectArticle}`)
+    await page.waitForSelector('#previewContent iframe')
+    await expect(fullTextarea(page)).toHaveValue(content)
+    await switchToForm(page)
+  }
+
+  test('シナリオ 1: テンプレートを選択肢から選ぶ', async ({ page }) => {
+    // Given: サイトの設定で、テンプレート名の項目が、選択肢から選ぶ型になっている
+    // And: フォームモードで記事を開いている
+    await openSelectArticle(page, '---\ntitle: テンプレートを選ぶ記事\ntemplate: default.html\n---\n本文\n')
+    await expect.poll(() => previewHtml(page)).not.toContain(csstestMark)
+
+    // When: テンプレート名の欄を開く
+    // Then: 設定に書かれたテンプレートのファイル名が、選択肢として並ぶ
+    await expect(templateField(page)).toHaveJSProperty('tagName', 'SELECT')
+    await expect(templateField(page).getByRole('option', { name: 'default.html' })).toBeAttached()
+    await expect(templateField(page).getByRole('option', { name: 'csstest.html' })).toBeAttached()
+    await expect(templateField(page)).toHaveValue('default.html')
+
+    // When: 選択肢からひとつ選ぶ
+    await templateField(page).selectOption('csstest.html')
+
+    // Then: 欄に、選んだテンプレートのファイル名が入る
+    await expect(templateField(page)).toHaveValue('csstest.html')
+    await modeButton(page, 'テキストエリア').click()
+    await expect(fullTextarea(page)).toHaveValue('---\ntitle: テンプレートを選ぶ記事\ntemplate: csstest.html\n---\n本文\n')
+
+    // And: プレビューが、選んだテンプレートの見た目に変わる
+    await expect.poll(() => previewHtml(page)).toContain(csstestMark)
+  })
+
+  test('シナリオ 2: 空の選択肢が無い項目は、値が無いときだけ、何も選んでいない', async ({ page }) => {
+    // Given: テンプレート名の選択肢に、空の選択肢が書かれていない
+    // And: テンプレート名が書かれていない記事を、フォームモードで開いている
+    const content = '---\ntitle: テンプレートを書いていない記事\ntemplate:\n---\n本文\n'
+    await openSelectArticle(page, content)
+
+    // Then: テンプレート名の欄は、何も選んでいない
+    await expect(templateField(page)).toHaveJSProperty('tagName', 'SELECT')
+    await expect(templateField(page)).toHaveValue('')
+
+    // And: ファイル上のテンプレート名は、書き換わっていない
+    await modeButton(page, 'テキストエリア').click()
+    await expect(fullTextarea(page)).toHaveValue(content)
+    await switchToForm(page)
+
+    // When: 選択肢からひとつ選ぶ
+    await templateField(page).selectOption('csstest.html')
+
+    // Then: 欄に、選んだテンプレートのファイル名が入る
+    await expect(templateField(page)).toHaveValue('csstest.html')
+
+    // And: 何も選んでいない状態には、戻せない
+    await expect(templateField(page).locator('option:not([disabled])')).toHaveText(['default.html', 'csstest.html'])
+    await modeButton(page, 'テキストエリア').click()
+    await expect(fullTextarea(page)).toHaveValue('---\ntitle: テンプレートを書いていない記事\ntemplate: csstest.html\n---\n本文\n')
+    // （値のある記事として開きなおすと、空の選択肢そのものが出ない）
+    await switchToForm(page)
+    await expect(templateField(page).locator('option')).toHaveText(['default.html', 'csstest.html'])
+  })
+
+  test('値が複数ある項目では、足す値を選択肢から選ぶ', async ({ page }) => {
+    // Given: 選択の型で、値が複数ある項目（colors）に、値が1つ入っている記事を、フォームモードで開いている
+    await openSelectArticle(page, '---\ntitle: 色を選ぶ記事\ncolors: ["red"]\n---\n本文\n')
+    const addField = form(page).getByLabel('colors に足す値', { exact: true })
+    await expect(addField).toHaveJSProperty('tagName', 'SELECT')
+
+    // When: 足す欄で選択肢を選び、足す
+    await addField.selectOption('blue')
+    await form(page).getByRole('button', { name: '足す' }).click()
+
+    // Then: 並びの最後に足され、足す欄は何も選んでいない形に戻る
+    await expect(addField).toHaveValue('')
+    await modeButton(page, 'テキストエリア').click()
+    await expect(fullTextarea(page)).toHaveValue('---\ntitle: 色を選ぶ記事\ncolors: ["red", "blue"]\n---\n本文\n')
+  })
+
+  test('シナリオ 3: 選択肢に無い値が書かれている記事', async ({ page }) => {
+    // Given: テンプレート名に、選択肢に無い値が書かれている記事がある
+    // When: フォームモードで開く
+    const content = '---\ntitle: 前のテンプレートの記事\ntemplate: index.html\n---\n本文\n'
+    await openSelectArticle(page, content)
+
+    // Then: テンプレート名の欄は選ぶ欄で、書いてある値が選ばれている
+    await expect(templateField(page)).toHaveJSProperty('tagName', 'SELECT')
+    await expect(templateField(page)).toHaveValue('index.html')
+
+    // And: その値が、選択肢に無い値であることが分かる
+    await expect(templateField(page).locator('option:checked')).toHaveText(/index\.html.*選択肢に無い/)
+    await expect(form(page).locator('.frontmatter-field-note', { hasText: '選択肢に無い' })).toBeVisible()
+
+    // And: ファイル上のテンプレート名は、書き換わっていない
+    await modeButton(page, 'テキストエリア').click()
+    await expect(fullTextarea(page)).toHaveValue(content)
+    await switchToForm(page)
+
+    // When: 設定に書かれた選択肢からひとつ選ぶ
+    await templateField(page).selectOption('default.html')
+
+    // Then: 欄に、選んだテンプレートのファイル名が入る
+    await expect(templateField(page)).toHaveValue('default.html')
+    await modeButton(page, 'テキストエリア').click()
+    await expect(fullTextarea(page)).toHaveValue('---\ntitle: 前のテンプレートの記事\ntemplate: default.html\n---\n本文\n')
+  })
+
+  test('シナリオ 4: 空の選択肢が書かれた項目では、空を選べる', async ({ page }) => {
+    // Given: 選択肢に、空の選択肢が書かれている項目（layout）がある
+    // And: その項目に値が入っている記事を、フォームモードで開いている
+    await openSelectArticle(page, '---\ntitle: 空を選べる記事\nlayout: wide\n---\n本文\n')
+    const layoutField = field(page, 'layout')
+    await expect(layoutField).toHaveValue('wide')
+
+    // When: その項目の欄で、空の選択肢を選ぶ
+    await layoutField.selectOption('')
+
+    // Then: ファイル上のその項目は、値が空になる
+    await expect(layoutField).toHaveValue('')
+    await modeButton(page, 'テキストエリア').click()
+    await expect(fullTextarea(page)).toHaveValue(/\nlayout: ?\n/)
+  })
+})

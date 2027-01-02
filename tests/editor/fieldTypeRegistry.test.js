@@ -3,7 +3,7 @@ import assert from 'node:assert'
 import {
   controlOf, canRead, toFieldValue, toFileText, completionTargetOf, isListValue, toListValue,
   isKnownFieldType, fieldTypeNames, allowsMultiple, showsImage, acceptsImageDrop,
-  showsAsHierarchy, hierarchyToText, textToHierarchy, isTypingHierarchy, matchesTypedHierarchy,
+  showsAsHierarchy, hierarchyToText, textToHierarchy, isTypingHierarchy, matchesTypedHierarchy, choosesFromOptions,
 } from '../../packages/editor/js/fieldTypeRegistry.js'
 
 describe('項目の型レジストリは、型の名前から、その型の欄の形を答えることができる', () => {
@@ -15,7 +15,7 @@ describe('項目の型レジストリは、型の名前から、その型の欄�
   })
 
   it('用意されている型の名前を挙げ、知っている型かどうかを答える', () => {
-    assert.deepStrictEqual(fieldTypeNames(), ['string', 'image', 'number', 'boolean', 'date', 'category'])
+    assert.deepStrictEqual(fieldTypeNames(), ['string', 'image', 'number', 'boolean', 'date', 'category', 'select'])
     assert.strictEqual(isKnownFieldType('date'), true)
     assert.strictEqual(isKnownFieldType('datee'), false)
     // Object が生まれつき持っている名前を、型として数えない
@@ -207,5 +207,26 @@ describe('項目の型レジストリは、階層をつないで打っている�
   })
   it('数字の名前の階層とも比べられる', () => {
     assert.strictEqual(matchesTypedHierarchy('category', 'Art > 20', ['Art', 2024]), true)
+  })
+})
+
+describe('項目の型レジストリは、選択の型の欄の形（選択肢から選ぶ欄）を答えることができる', () => {
+  it('選択の型は、用意されている型で、選択肢から選ぶ欄になる', () => {
+    assert.strictEqual(isKnownFieldType('select'), true)
+    assert.strictEqual(controlOf('select'), 'select')
+  })
+  it('選択の型だけが、値を選択肢から選ぶ型', () => {
+    assert.strictEqual(choosesFromOptions('select'), true)
+    assert.deepStrictEqual(['string', 'image', 'number', 'boolean', 'date', 'category', 'datee'].map(choosesFromOptions), Array(7).fill(false))
+  })
+  it('並んでいる値は、文字でも数字でも、この型の値として読む', () => {
+    assert.deepStrictEqual(['a', 1, true, null].map(value => isListValue('select', value)), [true, true, false, false])
+  })
+  it('選んだ値は、そのままの文字でファイルに書く', () => {
+    assert.strictEqual(toFileText('select', 'index.html'), 'index.html')
+  })
+  it('選択の型の欄では補完は働かず、値を何個も並べられる', () => {
+    assert.strictEqual(completionTargetOf('select'), null)
+    assert.strictEqual(allowsMultiple('select'), true)
   })
 })

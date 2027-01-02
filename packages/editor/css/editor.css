@@ -490,6 +490,17 @@ main:not(.sidebar-close) .editor {
 .frontmatter-field-add .frontmatter-field-value[type="date"] {
   flex: 0 1 12em;
 }
+/* 選択肢から選ぶ欄は、中身の長さに合わせ、列の幅までで縮む */
+select.frontmatter-field-value {
+  justify-self: start;
+  box-sizing: border-box;
+  min-width: 12em;
+  max-width: 100%;
+  background: #fff;
+}
+.frontmatter-field-add select.frontmatter-field-value {
+  flex: 0 1 auto;
+}
 textarea.frontmatter-field-value {
   resize: vertical;
   background: #e4e4e4;

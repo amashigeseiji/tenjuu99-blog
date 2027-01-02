@@ -59,6 +59,25 @@
       }
     },
     {
+      "path_prefix": "acceptance-frontmatter-form/select/",
+      "fields": {
+        "title": "",
+        "template": {
+          "type": "select",
+          "options": ["default.html", "csstest.html"]
+        },
+        "colors": {
+          "type": "select",
+          "multiple": true,
+          "options": ["red", "green", "blue"]
+        },
+        "layout": {
+          "type": "select",
+          "options": ["", "wide", "narrow"]
+        }
+      }
+    },
+    {
       "path_prefix": "acceptance-frontmatter-form/legacy/",
       "fields": {
         "title": "",

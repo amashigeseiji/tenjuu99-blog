@@ -11,12 +11,12 @@ const fields = [
   { kind: 'field', index: 3, name: 'tags', value: '\n  - a\n  - b', multiline: true, lines: ['tags:', '  - a', '  - b'] },
 ]
 
-const plain = { type: 'string', multiple: false, default: '', problems: [] }
-const image = { type: 'image', multiple: false, default: '', problems: [] }
-const images = { type: 'image', multiple: true, default: '', problems: [] }
-const strings = { type: 'string', multiple: true, default: '', problems: [] }
+const plain = { type: 'string', multiple: false, default: '', options: [], problems: [] }
+const image = { type: 'image', multiple: false, default: '', options: [], problems: [] }
+const images = { type: 'image', multiple: true, default: '', options: [], problems: [] }
+const strings = { type: 'string', multiple: true, default: '', options: [], problems: [] }
 /** 型だけを指定した、値が1つの項目の定義 */
-const typed = (type) => ({ type, multiple: false, default: '', problems: [] })
+const typed = (type) => ({ type, multiple: false, default: '', options: [], problems: [] })
 
 const setup = () => {
   const container = createFakeElement()
@@ -571,5 +571,202 @@ describe('フォーム描画器は、カテゴリーの型の項目を、階層�
     assert.deepStrictEqual(container.children.map(row => partsOf(row).value.value), ['Book', '["A > B", "C"]', '["Art", ""]'])
     assert.deepStrictEqual(container.children.map(row => findAll(row, 'frontmatter-field-note').length), [1, 1, 1])
     assert.deepStrictEqual(entries.map(entry => entry.completion), [null, null, null])
+  })
+})
+
+/** 選択の型の項目の定義 */
+const selectOf = (options, multiple = false) => ({ type: 'select', multiple, default: '', options, problems: [] })
+const templateOptions = ['default.html', 'index.html']
+/** 選ぶ欄に並んでいる値 */
+const optionValuesOf = (selectEl) => selectEl.children.map(option => option.value)
+/** 選ぶ欄で、値を選ぶ */
+const chooseOption = (selectEl, value) => {
+  selectEl.value = value
+  selectEl.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
+describe('フォーム描画器は、選択の型の項目を、選択肢から選ぶ欄として出すことができる', () => {
+  it('選択肢を、定義に書かれた順に並べた欄になり、書いてある値が選ばれている', () => {
+    const { container, render } = setup()
+    render(fieldsOf('template: index.html'), () => selectOf(templateOptions))
+    const { value } = partsOf(container.children[0])
+    assert.strictEqual(value.tag, 'select')
+    assert.strictEqual(value.dataset.fieldType, 'select')
+    assert.deepStrictEqual(optionValuesOf(value).filter(v => v !== ''), templateOptions)
+    assert.strictEqual(value.value, 'index.html')
+  })
+  it('引用符つきで書いてある値も、同じ選択肢が選ばれている', () => {
+    const { container, render } = setup()
+    render(fieldsOf('template: "index.html"'), () => selectOf(templateOptions))
+    assert.strictEqual(partsOf(container.children[0]).value.value, 'index.html')
+  })
+  it('数字で書いてある値も、同じ文字の選択肢が選ばれている', () => {
+    const { container, render } = setup()
+    render(fieldsOf('columns: 2'), () => selectOf(['1', '2', '3']))
+    assert.strictEqual(partsOf(container.children[0]).value.value, '2')
+  })
+  it('選ぶと、選んだ値を使い手に知らせる', () => {
+    const { render } = setup()
+    const [entry] = render(fieldsOf('template: index.html'), () => selectOf(templateOptions))
+    const told = []
+    entry.onChange(value => told.push(value))
+    chooseOption(entry.input, 'default.html')
+    assert.deepStrictEqual(told, ['default.html'])
+  })
+  it('欄の読み上げ用の名前は、項目の名前だけにする（選択肢の文字を混ぜない）', () => {
+    const { container, render } = setup()
+    render(fieldsOf('template: index.html'), () => selectOf(templateOptions))
+    assert.strictEqual(partsOf(container.children[0]).value.getAttribute('aria-label'), 'template')
+  })
+  it('補完は働かない', () => {
+    const { render } = setup()
+    const [entry] = render(fieldsOf('template: index.html'), () => selectOf(templateOptions))
+    assert.strictEqual(entry.completion, null)
+  })
+})
+
+describe('フォーム描画器は、空の選択肢が無い項目を、値が無いときだけ、何も選んでいない欄として出すことができる', () => {
+  it('空の選択肢が無い定義で、値の無い項目は、何も選んでいない状態で出る', () => {
+    const { container, render } = setup()
+    render(fieldsOf('template:'), () => selectOf(templateOptions))
+    const { value } = partsOf(container.children[0])
+    assert.strictEqual(value.tag, 'select')
+    assert.deepStrictEqual(optionValuesOf(value), ['', ...templateOptions])
+    assert.strictEqual(value.value, '')
+  })
+  it('何も選んでいないことを表す選択肢は、選びなおせない（一度選ぶと空には戻せない）', () => {
+    const { container, render } = setup()
+    render(fieldsOf('template:'), () => selectOf(templateOptions))
+    const [unchosen, ...rest] = partsOf(container.children[0]).value.children
+    assert.strictEqual(unchosen.disabled, true)
+    assert.ok(rest.every(option => !option.disabled))
+  })
+  it('出しただけでは、使い手に何も知らせない（ファイルを書き換えない）', () => {
+    const { render } = setup()
+    const [entry] = render(fieldsOf('template:'), () => selectOf(templateOptions))
+    const told = []
+    entry.onChange(value => told.push(value))
+    assert.deepStrictEqual(told, [])
+  })
+  it('空の選択肢が無い定義で、値のある項目には、空の選択肢を出さない', () => {
+    const { container, render } = setup()
+    render(fieldsOf('template: index.html'), () => selectOf(templateOptions))
+    assert.deepStrictEqual(optionValuesOf(partsOf(container.children[0]).value), templateOptions)
+  })
+  it('空の選択肢がある定義では、空を、書かれた位置の選択肢として出し、選べる', () => {
+    const { container, render } = setup()
+    const [entry] = render(fieldsOf('template: index.html'), () => selectOf(['', ...templateOptions]))
+    const { value } = partsOf(container.children[0])
+    assert.deepStrictEqual(optionValuesOf(value), ['', ...templateOptions])
+    assert.ok(value.children.every(option => !option.disabled))
+    const told = []
+    entry.onChange(v => told.push(v))
+    chooseOption(entry.input, '')
+    assert.deepStrictEqual(told, [''])
+  })
+  it('空の選択肢がある定義で、値の無い項目は、空の選択肢が選ばれた状態で出る（選択肢は増えない）', () => {
+    const { container, render } = setup()
+    render(fieldsOf('template:'), () => selectOf([...templateOptions, '']))
+    const { value } = partsOf(container.children[0])
+    assert.deepStrictEqual(optionValuesOf(value), [...templateOptions, ''])
+    assert.strictEqual(value.value, '')
+    assert.deepStrictEqual(findAll(container, 'frontmatter-field-note'), [])
+  })
+})
+
+describe('フォーム描画器は、選択肢に無い値が書かれた項目を、選ぶ欄のまま、書いてある値を選択肢に添えて出すことができる', () => {
+  it('選択肢に無い値でも選ぶ欄で出し、書いてある値を先頭の選択肢に足して、それが選ばれている', () => {
+    const { container, render } = setup()
+    render(fieldsOf('template: old.html'), () => selectOf(templateOptions))
+    const { value } = partsOf(container.children[0])
+    assert.strictEqual(value.tag, 'select')
+    assert.deepStrictEqual(optionValuesOf(value), ['old.html', ...templateOptions])
+    assert.strictEqual(value.value, 'old.html')
+  })
+  it('足した選択肢は、選択肢に無い値と分かる見出しになる', () => {
+    const { container, render } = setup()
+    render(fieldsOf('template: old.html'), () => selectOf(templateOptions))
+    const [added, ...defined] = partsOf(container.children[0]).value.children
+    assert.match(added.textContent, /old\.html/)
+    assert.match(added.textContent, /選択肢に無い/)
+    assert.deepStrictEqual(defined.map(option => option.textContent), templateOptions)
+  })
+  it('選択肢に無い値であることを、欄に添えて示す', () => {
+    const { container, render } = setup()
+    render(fieldsOf('template: old.html'), () => selectOf(templateOptions))
+    const notes = findAll(container, 'frontmatter-field-note').map(note => note.textContent)
+    assert.strictEqual(notes.length, 1)
+    assert.match(notes[0], /選択肢に無い/)
+  })
+  it('出しただけでは、使い手に何も知らせない（ファイルを書き換えない）', () => {
+    const { render } = setup()
+    const [entry] = render(fieldsOf('template: old.html'), () => selectOf(templateOptions))
+    const told = []
+    entry.onChange(value => told.push(value))
+    assert.deepStrictEqual(told, [])
+  })
+  it('定義の値へ選びなおすと、選択肢に無い値であることの注記を隠す（もとの値に戻すと、また見せる）', () => {
+    const { container, render } = setup()
+    const [entry] = render(fieldsOf('template: old.html'), () => selectOf(templateOptions))
+    const [note] = findAll(container, 'frontmatter-field-note')
+    chooseOption(entry.input, 'default.html')
+    assert.strictEqual(note.hidden, true)
+    chooseOption(entry.input, 'old.html')
+    assert.strictEqual(note.hidden, false)
+  })
+  it('定義の値へ選びなおすと、選んだ値を使い手に知らせる', () => {
+    const { render } = setup()
+    const [entry] = render(fieldsOf('template: old.html'), () => selectOf(templateOptions))
+    const told = []
+    entry.onChange(value => told.push(value))
+    chooseOption(entry.input, 'default.html')
+    assert.deepStrictEqual(told, ['default.html'])
+  })
+})
+
+describe('フォーム描画器は、選択の型で値が複数ある項目で、足す値を選択肢から選ばせることができる', () => {
+  const colors = ['red', 'green', 'blue']
+  const valuesOf = (container) => findAll(container, 'frontmatter-field-item-value').map(el => el.textContent)
+  it('書いてある値を1つずつ並べ、足す欄は選択肢から選ぶ欄になる', () => {
+    const { container, render } = setup()
+    const [entry] = render(fieldsOf('colors: ["red"]'), () => selectOf(colors, true))
+    assert.deepStrictEqual(valuesOf(container), ['red'])
+    assert.strictEqual(entry.addInput.tag, 'select')
+    assert.deepStrictEqual(optionValuesOf(entry.addInput).filter(v => v !== ''), colors)
+    assert.strictEqual(entry.addInput.value, '')
+  })
+  it('選んで足すと、並びの最後に足され、足す欄は何も選んでいない形に戻る', () => {
+    const { container, render } = setup()
+    const [entry] = render(fieldsOf('colors: ["red"]'), () => selectOf(colors, true))
+    const told = []
+    entry.onChange(value => told.push(value))
+    entry.addInput.value = 'blue'
+    click(findAll(container, 'frontmatter-field-add-button')[0])
+    assert.deepStrictEqual(told, [['red', 'blue']])
+    assert.deepStrictEqual(valuesOf(container), ['red', 'blue'])
+    assert.strictEqual(entry.addInput.value, '')
+  })
+  it('空の選択肢がある定義でも、足す欄は、何も選んでいない形から始まり、空は足す値にならない', () => {
+    const { render } = setup()
+    const [entry] = render(fieldsOf('colors: ["red"]'), () => selectOf(['', ...colors], true))
+    assert.deepStrictEqual(optionValuesOf(entry.addInput), ['', ...colors])
+    assert.strictEqual(entry.addInput.value, '')
+  })
+  it('何も選ばずに足しても、並びは変わらない', () => {
+    const { container, render } = setup()
+    const [entry] = render(fieldsOf('colors: ["red"]'), () => selectOf(colors, true))
+    click(findAll(container, 'frontmatter-field-add-button')[0])
+    assert.deepStrictEqual(entry.list.values(), ['red'])
+  })
+  it('数字で並んでいる値も、1つずつ並べる', () => {
+    const { container, render } = setup()
+    const [entry] = render(fieldsOf('cols: [1, 2]'), () => selectOf(['1', '2', '3'], true))
+    assert.deepStrictEqual(valuesOf(container), ['1', '2'])
+    assert.strictEqual(entry.addInput.tag, 'select')
+  })
+  it('選択肢に無い値が並んでいても、書いてあるとおりに並べる（外すまで残る）', () => {
+    const { container, render } = setup()
+    render(fieldsOf('colors: ["red", "purple"]'), () => selectOf(colors, true))
+    assert.deepStrictEqual(valuesOf(container), ['red', 'purple'])
   })
 })

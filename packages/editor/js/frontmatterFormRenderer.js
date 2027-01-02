@@ -4,7 +4,7 @@ import { isComposingKeydown } from './bodyTextInput.js'
 import { isImagePath } from './imagePathDetector.js'
 import {
   controlOf, canRead, toFieldValue, toFileText, completionTargetOf, showsImage, isListValue, toListValue, acceptsImageDrop,
-  showsAsHierarchy, hierarchyToText, textToHierarchy,
+  showsAsHierarchy, hierarchyToText, textToHierarchy, choosesFromOptions,
 } from './fieldTypeRegistry.js'
 
 /**
@@ -29,13 +29,45 @@ import {
  *             onChange: (listener: (value: string|(string|number)[]|import('./frontmatterFieldWriter.js').StyledValueList) => void) => void,
  *             completion: FieldCompletion|null,
  *             drop: import('./dropReceiver.js').FieldDropArea|null,
- *             input?: HTMLInputElement,
- *             list?: ReturnType<typeof createValueListEditor>, addInput?: HTMLInputElement }} FieldEntry
+ *             input?: HTMLInputElement|HTMLSelectElement,
+ *             list?: ReturnType<typeof createValueListEditor>, addInput?: HTMLInputElement|HTMLSelectElement }} FieldEntry
  */
 
 const MULTILINE_NOTE = '複数行の値は、テキストエリアモードで書き換えられます'
 /** 書いてある値が、項目の型として読めないときに添える注記 */
 const unreadableNote = (type) => `この値は ${type} の型として読めないので、文字のまま出しています`
+/** 書いてある値が、選択肢に無いときに添える注記 */
+const NOT_IN_OPTIONS_NOTE = 'この値は選択肢に無い値です。選択肢から選びなおせます'
+/** 選択肢から選ぶ欄に足す、選択肢に無い値の見出し */
+const notInOptionsLabel = (value) => `${value}（選択肢に無い値）`
+/** 選択肢から選ぶ欄の、空の選択肢（何も入れないことを選ぶ）の見出し */
+const NO_CHOICE_LABEL = '（選択なし）'
+/** 選択肢から選ぶ欄の、まだ何も選んでいないことを表す（選びなおせない）選択肢の見出し */
+const UNCHOSEN_LABEL = '（未選択）'
+
+/**
+ * ファイルに書いてある文字を、 #選択肢 と比べる値にする（引用符つきで書かれていれば外し、数字は文字に直す）。
+ * @param {string} raw ファイルに書いてある文字
+ * @returns {string}
+ */
+const chosenOptionOf = (raw) => {
+  const value = readScalar(raw.trim())
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : raw.trim()
+}
+
+/**
+ * 選ぶ欄で選ばれている値が、 #選択肢 に対してどの状態かを答える。
+ * - 'listed': 選択肢にある（空の選択肢が書いてある定義での、空も含む）
+ * - 'unchosen': まだ何も選んでいない（値が空で、空の選択肢が無い）
+ * - 'unlisted': 選択肢に無い値が書いてある
+ * @param {string} value 選ばれている値
+ * @param {string[]} options
+ * @returns {'listed'|'unchosen'|'unlisted'}
+ */
+const chosenStateOf = (value, options) => {
+  if (options.includes(value)) return 'listed'
+  return value === '' ? 'unchosen' : 'unlisted'
+}
 
 /**
  * 欄に書いてある文字から、添えて見せる画像の宛先を読む（引用符つきで書かれていれば外す）。
@@ -55,6 +87,12 @@ const imageSrcOf = (raw) => {
  * 欄の形は、項目ごとの #項目の定義 で決まる。型ごとの決まり（欄の形、読み書き、働く補完対象）は #項目の型レジストリ に尋ねる。
  * - 型の指定が無い項目は、書いてあるとおりの文字の入った1行の入力欄。複数行にわたる値は、見えるが書き換えられない形で出す
  * - 数字・日付の型は、それぞれ用の欄。真偽の型は、チェックボックス
+ * - 選択の型は、定義の #選択肢 から選ぶ欄。空を選べるのは、定義に空の選択肢が書いてあるときだけ。
+ *   空の選択肢が無い定義で値の無い項目は、先頭に「まだ選んでいない」（選びなおせない）を置き、それが選ばれた状態で出す
+ *   （出しただけでは、何も書き換えない）。選択肢に無い値が書いてあるときも選ぶ欄のままで、書いてある値を、
+ *   選択肢に無い値と分かる見出しで先頭に足し、その旨を添える（定義の値へ選びなおせる）。
+ *   #値が複数ある項目 では、足す欄が選択肢から選ぶ欄になる（並んでいる値は、選択肢に無くても、書いてあるとおりに並べる。
+ *   足す欄は「何も選んでいない」から始まり、空は足す値にならない）
  * - 書いてある値がその型として読めないときは、型の指定が無い項目と同じ欄で、書いてあるとおりに出し、その旨を添える
  * - 画像の型（ #項目の型 ）の値には、その画像の見た目を添える
  * - カテゴリーの型は、ファイルに書いてある階層の並び（1行の配列でもリストでも）を、階層をつないだ文字の入った1行の欄で出す。
@@ -111,13 +149,50 @@ export function createFrontmatterFormRenderer({ container, doc = document }) {
   }
 
   /**
+   * 選択肢から選ぶ欄を作る。選択肢を、渡された順に並べる（空の選択肢は「選択なし」の見出しで出す）。
+   * 選ばれている値が選択肢に無いときは、その値を先頭に足す。
+   * 値が空なら、まだ選んでいないことを表す、選びなおせない選択肢として（一度選ぶと、空には戻せない）。
+   * 空でなければ、選択肢に無い値と分かる見出しで。
+   * @param {FrontmatterField} field
+   * @param {string} type 項目の型の名前
+   * @param {string} value 選ばれている値（何も選んでいなければ空）
+   * @param {string[]} options
+   * @returns {HTMLSelectElement}
+   */
+  const createSelect = (field, type, value, options) => {
+    const select = create('select', 'frontmatter-field-value')
+    const createOption = (optionValue, label) => {
+      const option = doc.createElement('option')
+      option.value = optionValue
+      option.textContent = label
+      return option
+    }
+    const state = chosenStateOf(value, options)
+    if (state !== 'listed') {
+      const extra = createOption(value, state === 'unchosen' ? UNCHOSEN_LABEL : notInOptionsLabel(value))
+      if (state === 'unchosen') extra.disabled = true
+      select.append(extra)
+    }
+    select.append(...options.map(optionValue => createOption(optionValue, optionValue === '' ? NO_CHOICE_LABEL : optionValue)))
+    // 選ばれている値は、選択肢を並べたあとに入れる（並べる前に入れても、選ばれない）
+    select.value = value
+    // 欄の行（名札）の文字には、並べた選択肢の文字も混ざるので、読み上げ用の名前は、項目の名前だけにしておく
+    select.setAttribute('aria-label', field.name)
+    select.dataset.fieldName = field.name
+    select.dataset.fieldType = type
+    return select
+  }
+
+  /**
    * 値の欄を作る。
    * @param {FrontmatterField} field
    * @param {string} type 項目の型の名前
    * @param {import('./fieldTypeRegistry.js').FieldControl} control 欄の形
    * @param {string|boolean} value 欄の値（チェックボックスでは、チェックの有無）
+   * @param {string[]} [options] 選択肢から選ぶ欄に並べる #選択肢
    */
-  const createInput = (field, type, control, value) => {
+  const createInput = (field, type, control, value, options = []) => {
+    if (control === 'select') return createSelect(field, type, value, options)
     const input = create('input', 'frontmatter-field-value')
     input.type = control
     // 数字用の欄は、指定が無いと整数しか正しい入力と見なさず、小数が入っていると画面の送信（公開）を止めてしまう
@@ -189,8 +264,9 @@ export function createFrontmatterFormRenderer({ container, doc = document }) {
   /**
    * 値が1つの項目の欄を作る。欄の形は型で決まる。画像の型なら、画像の見た目を添える。
    * 書いてある値がその型として読めないときは、型の指定が無い項目と同じ欄で出し、その旨を添える。
+   * 選択肢から選ぶ型では、選択肢に無い値も選ぶ欄のまま出し、その旨を添える。
    * droppable が偽のとき（並びとして読めない値を出しているとき）は、ドロップで値を置き換えさせない。
-   * @returns {{ row: HTMLElement, input: HTMLInputElement,
+   * @returns {{ row: HTMLElement, input: HTMLInputElement|HTMLSelectElement,
    *             onChange: (listener: (value: string) => void) => void, completion: FieldCompletion|null,
    *             drop: import('./dropReceiver.js').FieldDropArea|null }}
    */
@@ -199,8 +275,19 @@ export function createFrontmatterFormRenderer({ container, doc = document }) {
     const readable = canRead(definition.type, field.value)
     const type = readable ? definition.type : 'string'
     const control = controlOf(type)
-    const input = createInput(field, type, control, toFieldValue(type, field.value))
+    // 選択肢から選ぶ型では、書いてある値を、選択肢と比べる文字にして選ぶ欄に渡す（選択肢に無い値も、選ぶ欄のまま出す）
+    const chooses = choosesFromOptions(type)
+    const chosen = chooses ? chosenOptionOf(field.value) : ''
+    const input = chooses
+      ? createInput(field, type, control, chosen, definition.options)
+      : createInput(field, type, control, toFieldValue(type, field.value))
     const extras = readable ? [] : [createNote(unreadableNote(definition.type))]
+    if (chooses && chosenStateOf(chosen, definition.options) === 'unlisted') {
+      // 選択肢に無い値であることの注記は、その値が選ばれているあいだだけ見せる（定義の値へ選びなおしたら隠す）
+      const note = createNote(NOT_IN_OPTIONS_NOTE)
+      input.addEventListener('change', () => { note.hidden = chosenStateOf(input.value, definition.options) !== 'unlisted' })
+      extras.push(note)
+    }
     /** 欄に添えた画像を、欄の中身に合わせる（画像を添えない型では何もしない） */
     let showThumb = () => {}
     if (showsImage(type)) {
@@ -215,6 +302,8 @@ export function createFrontmatterFormRenderer({ container, doc = document }) {
     const emit = (value) => listeners.forEach(listener => listener(value))
     // チェックボックスは、打鍵ではなくチェックの切り替えで書き換わる
     if (control === 'checkbox') input.addEventListener('change', () => emit(toFileText(type, input.checked)))
+    // 選択肢から選ぶ欄も、選びなおしで書き換わる
+    else if (control === 'select') input.addEventListener('change', () => emit(toFileText(type, input.value)))
     // 打ちかけで、欄がまだ値として読めていないあいだ（数字用の欄の「-」だけ、など）は知らせない
     else input.addEventListener('input', () => { if (!input.validity?.badInput) emit(toFileText(type, input.value)) })
     // ドロップで入ったパスは、打鍵を装わずに知らせる（打鍵に応じる補完が、選び終えた値に対して開かないように）
@@ -310,7 +399,8 @@ export function createFrontmatterFormRenderer({ container, doc = document }) {
     row.setAttribute('aria-label', field.name)
     const items = create('div', 'frontmatter-field-items')
     items.setAttribute('role', 'list')
-    const addInput = createInput(field, type, controlOf(type), '')
+    // 足す欄は、何も選んでいない形から始める。空は足す値にならないので、空の選択肢は「何も選んでいない」を兼ねる
+    const addInput = createInput(field, type, controlOf(type), '', ['', ...definition.options.filter(option => option !== '')])
     addInput.setAttribute('aria-label', `${field.name} に足す値`)
     const list = createValueListEditor({ values, addInput })
     // 足す欄の値を並びに足す。その型の値として読めない文字は、足さずに欄に残す

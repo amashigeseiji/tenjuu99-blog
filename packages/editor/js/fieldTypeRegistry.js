@@ -1,6 +1,7 @@
 /**
- * 欄の形。'text' が1行の文字の欄、'number' が数字用の欄、'checkbox' がチェックボックス、'date' が日付用の欄。
- * @typedef {'text'|'number'|'checkbox'|'date'} FieldControl
+ * 欄の形。'text' が1行の文字の欄、'number' が数字用の欄、'checkbox' がチェックボックス、'date' が日付用の欄、
+ * 'select' が #選択肢 から選ぶ欄（選択肢は、型ではなく #項目の定義 が持つ）。
+ * @typedef {'text'|'number'|'checkbox'|'date'|'select'} FieldControl
  */
 
 /**
@@ -15,13 +16,15 @@
  * - toListValue: 足す欄の文字を、並びの値（ファイルに書く値）にする
  * - image: 値に画像の見た目を添えるか
  * - imageDrop: 欄が、手元の画像のドロップを受けるか
+ * - chooses: 欄に入れる値を、 #項目の定義 の #選択肢 から選ぶ型か
  * - hierarchy: ファイルには階層の並びとして書かれる値を、階層をつないだ1行の欄で出す型の、階層どうしを区切る記号
  *   （そういう型でなければ null）
  * @typedef {{ control: FieldControl, canRead: (text: string) => boolean,
  *             toFieldValue: (text: string) => string|boolean, toFileText: (value: string|boolean) => string,
  *             completionTarget: string|null, multiple: boolean,
  *             isListValue: (value: unknown) => boolean, toListValue: (text: string) => string|number,
- *             image: boolean, imageDrop: boolean, hierarchy: { separator: string }|null }} FieldTypeRule
+ *             image: boolean, imageDrop: boolean, chooses: boolean,
+ *             hierarchy: { separator: string }|null }} FieldTypeRule
  */
 
 /** 書いてあるとおりの文字を、そのまま欄に出し、そのままファイルに書く型の決まり */
@@ -36,6 +39,7 @@ const asWritten = {
   toListValue: (text) => text,
   image: false,
   imageDrop: false,
+  chooses: false,
   hierarchy: null,
 }
 
@@ -100,6 +104,15 @@ const FIELD_TYPES = {
     isListValue: (value) => typeof value === 'number'
       || (typeof value === 'string' && value.trim() !== '' && !value.includes(CATEGORY_SEPARATOR)),
     hierarchy: { separator: CATEGORY_SEPARATOR },
+  },
+  // #選択肢 から選ぶ欄になる。選んだ値は、そのままの文字でファイルに書く。
+  // どんな文字もこの型の値として読む。選択肢に無い値も、使い手（ #フォーム描画器 ）が選ぶ欄のまま出す
+  select: {
+    ...asWritten,
+    control: 'select',
+    chooses: true,
+    // 選択肢は文字として比べるので、ファイルに数字で並んでいる値も、この型の値として読む
+    isListValue: (value) => typeof value === 'string' || typeof value === 'number',
   },
 }
 
@@ -247,6 +260,17 @@ export function showsImage(typeName) {
  */
 export function acceptsImageDrop(typeName) {
   return ruleOf(typeName).imageDrop
+}
+
+/**
+ * @vocab 項目の型レジストリ
+ * @test tests/editor/fieldTypeRegistry.test.js
+ * その型が、欄に入れる値を #選択肢 から選ぶ型か（ #項目の定義 に選択肢が要る型か）を答える。
+ * @param {string} typeName
+ * @returns {boolean}
+ */
+export function choosesFromOptions(typeName) {
+  return ruleOf(typeName).chooses
 }
 
 /**
