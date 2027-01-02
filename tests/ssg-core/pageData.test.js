@@ -434,3 +434,74 @@ draft: false
   assert.deepStrictEqual(result.tags, ['javascript', 'testing']);
   assert.strictEqual(result.draft, false);
 });
+
+describe('フロントマターの終了区切りは行頭にあるものだけを認識する', () => {
+  it('--- 形式で値の途中に --- があっても、そこでフロントマターが終わらない', () => {
+    const markdown = '---\ntitle: A --- B\npublished: 2024-01-01\n---\nbody'
+
+    const result = makePageData('test.md', markdown)
+
+    assert.strictEqual(result.title, 'A --- B')
+    assert.strictEqual(result.published, '2024-01-01')
+    assert.strictEqual(result.markdown, '\nbody')
+    assert.strictEqual(result.markdown_not_parsed, '\nbody')
+  })
+
+  it('<!-- 形式で値の途中に --> があっても、そこでフロントマターが終わらない', () => {
+    const markdown = '<!--\ntitle: a --> b\npublished: 2024-01-01\n-->\nbody'
+
+    const result = makePageData('test.md', markdown)
+
+    assert.strictEqual(result.title, 'a --> b')
+    assert.strictEqual(result.published, '2024-01-01')
+    assert.strictEqual(result.markdown, '\nbody')
+  })
+
+  it('--- で始めたフロントマターは行頭の --> では終わらない', () => {
+    const markdown = '---\ntitle: A\n-->\npublished: 2024-01-01\n---\nbody'
+
+    const result = makePageData('test.md', markdown)
+
+    assert.strictEqual(result.published, '2024-01-01')
+    assert.strictEqual(result.markdown, '\nbody')
+  })
+
+  it('<!-- で始めたフロントマターは行頭の --- では終わらない', () => {
+    const markdown = '<!--\ntitle: A\n---\npublished: 2024-01-01\n-->\nbody'
+
+    const result = makePageData('test.md', markdown)
+
+    assert.strictEqual(result.published, '2024-01-01')
+    assert.strictEqual(result.markdown, '\nbody')
+  })
+
+  it('parseFrontmatter も値の途中の --- で終わらない', () => {
+    const values = parseFrontmatter('---\ntitle: A --- B\npublished: 2024-01-01\n---\nbody')
+
+    assert.strictEqual(values.title, 'A --- B')
+    assert.strictEqual(values.published, '2024-01-01')
+  })
+
+  it('空のフロントマターを認識できる', () => {
+    const result = makePageData('test.md', '---\n---\nbody')
+
+    assert.strictEqual(result.title, 'test')
+    assert.strictEqual(result.markdown, '\nbody')
+  })
+
+  it('行頭の終了区切りがなければフロントマターとして扱わず、本文を変えない', () => {
+    const markdown = '---\ntitle: A --- B\nbody'
+
+    const result = makePageData('test.md', markdown)
+
+    assert.strictEqual(result.title, 'test')
+    assert.strictEqual(result.markdown, markdown)
+  })
+
+  it('CRLF 改行でも行頭の終了区切りを認識できる', () => {
+    const result = makePageData('test.md', '---\r\ntitle: A --- B\r\n---\r\nbody')
+
+    assert.strictEqual(result.title, 'A --- B')
+    assert.strictEqual(result.markdown, '\r\nbody')
+  })
+})
