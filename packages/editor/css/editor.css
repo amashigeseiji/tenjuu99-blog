@@ -33,8 +33,78 @@ main.container {
   border: 1px solid #666;
   height: 100%;
 }
-.textareaAndPreview>* {
-  flex-basis: 50%;
+/* 入力の欄（テキストエリア・フォームモード）は、プレビューと境目を除いた残りの幅を占める */
+.textareaAndPreview > #editorTextArea,
+.textareaAndPreview > .form-mode {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* プレビューの幅は、作成者が境目を動かして変えられる（変えていなければ半分） */
+.textareaAndPreview > .preview {
+  flex: 0 0 var(--preview-width, 50%);
+  min-width: 0;
+}
+/* 領域の境目（つまみ）。ドラッグで隣の領域の大きさを変える。
+   見た目は変えず、つかめる範囲（::before）だけを透明のまま境目に重ねる（つかめることは、マウスポインターの形で示す） */
+.pane-resizer {
+  position: relative;
+  flex: 0 0 auto;
+  /* タッチでのドラッグを、画面のスクロールに取られない */
+  touch-action: none;
+}
+.pane-resizer::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+}
+/* 入力の欄とプレビューの境目は、線を出さない（入力の欄の右の端の影が区切りになる） */
+.pane-resizer-preview {
+  width: 0;
+  cursor: col-resize;
+}
+.pane-resizer-preview::before {
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  width: 8px;
+}
+/* フォーム領域と本文の欄の境目は、1px の区切り線。フォーム領域を閉じたあとも、開く手がかりとして残る */
+.pane-resizer-form {
+  height: 1px;
+  background: #666;
+  cursor: row-resize;
+}
+.pane-resizer-form::before {
+  left: 0;
+  right: 0;
+  top: -4px;
+  height: 9px;
+}
+/* 項目が1つも無いときはフォーム領域が出ないので、境目も出さない */
+.frontmatter-form:empty + .pane-resizer-form {
+  display: none;
+}
+/* サイドバーの境目は、右の端（開閉のつまみの上）に重ねる。閉じているあいだは出さない */
+.pane-resizer-sidebar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 6px;
+  height: 100%;
+  z-index: 1;
+  cursor: col-resize;
+}
+.pane-resizer-sidebar::before {
+  inset: 0;
+}
+.sidebar-close .pane-resizer-sidebar {
+  display: none;
+}
+/* 境目をドラッグしているあいだは、大きさの変化をアニメーションさせず（ポインタに遅れない）、文字も選択させない */
+main.pane-resizing,
+main.pane-resizing * {
+  transition: none !important;
+  user-select: none;
 }
 .textareaAndPreview[hidden] {
   display: none;
@@ -441,10 +511,11 @@ main:not(.sidebar-close) .editor {
   box-shadow: inset -0.4em 0em 0.3em -0.3em rgba(0,0,0, 0.5);
   flex: 0 1 auto;
   min-height: 0;
-  /* 項目が多くても、フォーム全体は編集領域の4割までにとどめ、本文の欄を下へ押しやらない（超えた分は中でスクロールする） */
-  max-height: 40%;
+  /* 項目が多くても、フォーム全体は編集領域の4割までにとどめ、本文の欄を下へ押しやらない（超えた分は中でスクロールする）。
+     作成者が境目を動かしたあとは、その高さにする（0 なら閉じた状態） */
+  height: var(--frontmatter-form-height, auto);
+  max-height: var(--frontmatter-form-height, 40%);
   overflow-y: auto;
-  border-bottom: 1px solid #666;
 }
 .frontmatter-form:empty {
   display: none;
@@ -919,7 +990,9 @@ form select {
     display: flex;
     flex-direction: column;
   }
-  .preview {
+  .preview,
+  .pane-resizer-preview,
+  .pane-resizer-sidebar {
     display: none;
   }
   #editorTextArea,
