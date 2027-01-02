@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert'
-import { splitFrontmatterFields } from '../../packages/editor/js/frontmatterFieldSplitter.js'
+import { splitFrontmatterFields, readValueList } from '../../packages/editor/js/frontmatterFieldSplitter.js'
 import { parseFrontmatter } from '../../lib/pageData.js'
 
 /** 分けた結果から、項目だけを「名前・値・複数行か」で取り出す */
@@ -96,5 +96,56 @@ describe('項目分解器は、サイトを作る側と同じ読み方で項目�
       { name: 'emoji', value: '"🎉🎉🎉"x', multiline: false },
       { name: 'title', value: 'x', multiline: false },
     ])
+  })
+})
+
+describe('項目分解器は、1行の配列でもリストでも、項目の値を値の並びとして読むことができる', () => {
+  /** 名前で項目を引いて、値の並びとして読む */
+  const listOf = (frontmatter, name = 'images') => {
+    const { segments } = splitFrontmatterFields(`---\n${frontmatter}\n---\n本文`)
+    return readValueList(segments.find(segment => segment.kind === 'field' && segment.name === name))
+  }
+  it('1行の配列を、値の並びとして読む', () => {
+    assert.deepStrictEqual(listOf('images: ["/image/a.webp", "/image/b c.webp"]'), { style: 'inline', values: ['/image/a.webp', '/image/b c.webp'] })
+  })
+  it('リストを、値の並びとして読む（引用符つきの値は、引用符を外して読む）', () => {
+    const list = listOf('images:\n  - /image/a.webp\n  - "/image/b c.webp"\n  - \'/image/d.webp\'\ntitle: x')
+    assert.deepStrictEqual(list.values, ['/image/a.webp', '/image/b c.webp', '/image/d.webp'])
+    assert.strictEqual(list.style, 'list')
+    assert.strictEqual(list.indent, '  ')
+  })
+  it('空の配列と、値の無い項目は、空の並びとして読む', () => {
+    assert.deepStrictEqual(listOf('images: []'), { style: 'inline', values: [] })
+    assert.deepStrictEqual(listOf('images:\ntitle: x'), { style: 'list', values: [], indent: '  ' })
+  })
+  it('複数行にわたる配列も、値の並びとして読む', () => {
+    assert.deepStrictEqual(listOf('images: [\n  "/image/a.webp",\n  "/image/b.webp"\n]').values, ['/image/a.webp', '/image/b.webp'])
+  })
+  it('並びとして読めない値（1つの文字列、オブジェクト、文字列でない値の並び）は、読めないと答える', () => {
+    assert.strictEqual(listOf('images: /image/a.webp'), null)
+    assert.strictEqual(listOf('images: {"a": 1}'), null)
+    assert.strictEqual(listOf('images: [1, 2]'), null)
+    assert.strictEqual(listOf('images: [["a"]]'), null)
+    assert.strictEqual(listOf('images:\n  - 1\n  - 2'), null)
+  })
+})
+
+describe('項目分解器は、サイトを作る側と同じ読み方で値の並びを読むことができる', () => {
+  // 値ひとつ分の読み方（引用符の外し方など）も lib/pageData.js と同じ規則をもう一度書いている。食い違いをここで見張る
+  const samples = [
+    'images: ["/image/a.webp", "/image/b c.webp"]',
+    'images: []',
+    'images: [\n  "/image/a.webp",\n  "/image/b.webp"\n]',
+    'images:\n  - /image/a.webp\n  - "/image/b c.webp"\n  - \'/image/d.webp\'',
+    'images:\n- a: b\n- "引用符 \\" つき"\n\n- \'\'\n- "\\u3042"',
+    'images:\n  - "閉じない\n  - \'片方だけ\n  - [かっこ',
+    'images:\r\n  - a\r\n  - b\r',
+  ]
+  it('読んだ値の並びが、サイトを作る側が読み取る値と一致する', () => {
+    for (const sample of samples) {
+      const content = `---\n${sample}\n---\n`
+      const field = splitFrontmatterFields(content).segments.find(segment => segment.kind === 'field')
+      assert.deepStrictEqual(readValueList(field).values, parseFrontmatter(content).images, sample)
+    }
   })
 })

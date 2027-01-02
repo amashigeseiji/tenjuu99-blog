@@ -136,25 +136,30 @@ export function createCompletionController({ textarea, window: completionWindow,
 /**
  * @vocab 補完コントローラー
  * @test tests/editor/completionController.test.js
- * 項目の欄で #補完 を進められるようにする。欄の #項目の種類 と同じ名前の #補完対象 が、その欄で働く。
+ * 項目の欄で #補完 を進められるようにする。欄の #項目の型 と同じ名前の #補完対象 が、その欄で働く。
  * 欄の中身（カーソルの手前まで）の全体が絞り込みの文字になり、決めた候補は、
  * 記法ではなく欄に入れる値（補完対象の fieldValue）として、欄の中身と置き換わる。
- * 欄が空のあいだは補完ウィンドウを出さない。種類の無い欄、欄に入れる値を持たない補完対象の欄では働かない。
+ * 欄が空のあいだは補完ウィンドウを出さない。同じ名前の補完対象が無い型の欄、欄に入れる値を持たない補完対象の欄では働かない。
+ * onPicked を渡すと、決めた候補が欄に入ったあとに呼ぶ（値の並びの足す欄が、入った値を並びに足すため）。
  * @param {{ window: ReturnType<typeof import('./completionWindow.js').createCompletionWindow>,
  *           targets: Record<string, CompletionTarget>,
  *           apply?: typeof applyBodyRewrite }} deps window は欄どうしで分け合う
- * @returns {(input: HTMLInputElement, kind: string|null) => void} 欄ひとつに補完を配線する
+ * @returns {(input: HTMLInputElement, type: string|null, options?: { onPicked?: (input: HTMLInputElement) => void }) => void}
+ *   欄ひとつに補完を配線する
  */
 export function createFieldCompletion({ window: completionWindow, targets, apply = applyBodyRewrite }) {
-  return (input, kind) => {
-    const target = targets[kind]
+  return (input, type, { onPicked } = {}) => {
+    const target = targets[type]
     if (!target?.fieldValue) return
     createCompletionController({
       textarea: input,
       window: completionWindow,
-      targets: { [kind]: { candidates: target.candidates, notation: target.fieldValue } },
-      detect: (text, cursor) => detectFieldCompletionContext(kind, text, cursor),
-      apply,
+      targets: { [type]: { candidates: target.candidates, notation: target.fieldValue } },
+      detect: (text, cursor) => detectFieldCompletionContext(type, text, cursor),
+      apply: (field, rewrite) => {
+        apply(field, rewrite)
+        onPicked?.(field)
+      },
     })
   }
 }

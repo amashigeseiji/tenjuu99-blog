@@ -33,7 +33,7 @@ import { createInputModeSwitcher } from './inputModeSwitcher.js'
 import { createInputModeMemory } from './inputModeMemory.js'
 import { createFrontmatterFormRenderer } from './frontmatterFormRenderer.js'
 import { createFullTextSynchronizer } from './fullTextSynchronizer.js'
-import { resolveFieldKind } from './fieldKindResolver.js'
+import { readFieldDefinition } from './fieldDefinitionReader.js'
 
 const bootstrap = async () => {
   // ── DOM 要素の取得 ──────────────────────────────────────────────
@@ -461,9 +461,13 @@ const bootstrap = async () => {
       form: document.querySelector('#inputModeForm'),
     },
     render: (fields) => {
-      const inputs = renderForm(fields, (name) => resolveFieldKind(inputFileName.value, name, templateResolver.templates))
-      inputs.forEach(({ input, kind }) => attachFieldCompletion(input, kind))
-      return inputs
+      const entries = renderForm(fields, (name) => readFieldDefinition(inputFileName.value, name, templateResolver.templates))
+      // 補完は、項目の型と同じ名前の補完対象が働く。値が複数ある項目では足す欄で働き、
+      // 決めた候補は、そのまま並びの最後に足す
+      entries.forEach(({ input, list, addInput, definition }) => list
+        ? attachFieldCompletion(addInput, definition.type, { onPicked: () => list.commit() })
+        : attachFieldCompletion(input, definition.type))
+      return entries
     },
     synchronizer: fullTextSynchronizer,
     memory: createInputModeMemory(),

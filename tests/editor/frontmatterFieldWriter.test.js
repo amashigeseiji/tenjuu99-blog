@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert'
-import { splitFrontmatterFields } from '../../packages/editor/js/frontmatterFieldSplitter.js'
+import { splitFrontmatterFields, readValueList } from '../../packages/editor/js/frontmatterFieldSplitter.js'
 import { composeArticle } from '../../packages/editor/js/frontmatterFieldWriter.js'
+import { parseFrontmatter } from '../../lib/pageData.js'
 
 /** 名前から、その項目の位置（書き換えの宛先）を引く */
 const indexOf = (split, name) => split.segments.findIndex(segment => segment.kind === 'field' && segment.name === name)
@@ -65,5 +66,80 @@ describe('項目書き戻し器は、書き換えた項目の行だけを差し�
   it('値を空にした項目は、名前だけの行になる', () => {
     const split = splitFrontmatterFields('---\ntitle: x\n---\n')
     assert.strictEqual(composeArticle(split, { [indexOf(split, 'title')]: '' }, split.body), '---\ntitle:\n---\n')
+  })
+})
+
+describe('項目書き戻し器は、書き換えた値の並びを、もとの書き方のまま書き戻すことができる', () => {
+  const article = [
+    '---',
+    'title: 本',
+    'images: ["/image/a.webp", "/image/b.webp"]',
+    'photos:',
+    '  - /image/a.webp',
+    '',
+    '  - "/image/b c.webp"',
+    'tags:',
+    'price: 0',
+    '---',
+    '本文',
+  ].join('\n')
+  /** 名前で指した項目の値の並びを書き換えた全文 */
+  const rewrite = (source, name, values) => {
+    const split = splitFrontmatterFields(source)
+    return composeArticle(split, { [indexOf(split, name)]: values }, split.body)
+  }
+
+  it('1行の配列で書かれた項目は、1行の配列のまま書き戻す', () => {
+    assert.strictEqual(
+      rewrite(article, 'images', ['/image/b.webp', '/image/c "d".webp']),
+      article.replace('images: ["/image/a.webp", "/image/b.webp"]', 'images: ["/image/b.webp", "/image/c \\"d\\".webp"]'),
+    )
+  })
+  it('リストで書かれた項目は、字下げをそろえたリストのまま書き戻す', () => {
+    assert.strictEqual(
+      rewrite(article, 'photos', ['/image/b c.webp', '/image/a.webp', '/image/c.webp']),
+      article.replace('  - /image/a.webp\n\n  - "/image/b c.webp"', '  - /image/b c.webp\n  - /image/a.webp\n  - /image/c.webp'),
+    )
+  })
+  it('リストの値のうち、そのまま書くと違う値に読まれるものは、引用符でくるんで書く', () => {
+    const composed = rewrite(article, 'photos', ['123', ' 前後に空白 ', '"引用符"'])
+    const split = splitFrontmatterFields(composed)
+    assert.deepStrictEqual(readValueList(split.segments[indexOf(split, 'photos')]).values, ['123', ' 前後に空白 ', '"引用符"'])
+  })
+  it('リストに書き戻したどんな値も、サイトを作る側が同じ値として読む', () => {
+    const values = [
+      '/image/a.webp', '123', 'true', 'null', ' 前後に空白 ', '"引用符"', "'片方の引用符'", "it's", 'a: b', '- x',
+      '[かっこ', '{"a": 1}', '日本語 の 値', '#コメントに見える値', 'バックスラッシュ\\つき',
+    ]
+    const composed = rewrite(article, 'photos', values)
+    assert.deepStrictEqual(parseFrontmatter(composed).photos, values)
+  })
+  it('そのまま書いても同じ値に読まれる値は、引用符でくるまない', () => {
+    const composed = rewrite(article, 'photos', ['/image/b c.webp', '日本語 の 値', "it's"])
+    assert.ok(composed.includes("photos:\n  - /image/b c.webp\n  - 日本語 の 値\n  - it's\n"))
+  })
+  it('値の無い項目に値を足すと、リストで書き戻す', () => {
+    assert.strictEqual(rewrite(article, 'tags', ['絵画']), article.replace('tags:', 'tags:\n  - 絵画'))
+  })
+  it('値をすべて外すと、配列は空の配列に、リストは名前だけの行になる', () => {
+    assert.strictEqual(rewrite(article, 'images', []), article.replace('images: ["/image/a.webp", "/image/b.webp"]', 'images: []'))
+    assert.strictEqual(rewrite(article, 'photos', []), article.replace('photos:\n  - /image/a.webp\n\n  - "/image/b c.webp"', 'photos:'))
+  })
+  it('もとと同じ並びを渡された項目は、触っていないものとして書き方を変えない', () => {
+    const split = splitFrontmatterFields(article)
+    const edits = { [indexOf(split, 'images')]: ['/image/a.webp', '/image/b.webp'], [indexOf(split, 'photos')]: ['/image/a.webp', '/image/b c.webp'] }
+    assert.strictEqual(composeArticle(split, edits, split.body), article)
+  })
+  it('複数行にわたる配列は、書き換えたら1行の配列になる', () => {
+    const source = '---\nimages: [\n  "/image/a.webp"\n]\n---\n'
+    assert.strictEqual(rewrite(source, 'images', ['/image/a.webp', '/image/b.webp']), '---\nimages: ["/image/a.webp", "/image/b.webp"]\n---\n')
+  })
+  it('CRLF で書かれた記事では、書き戻したリストの改行も CRLF のままになる', () => {
+    const source = '---\r\nimages:\r\n  - a\r\n---\r\n本文'
+    assert.strictEqual(rewrite(source, 'images', ['a', 'b']), '---\r\nimages:\r\n  - a\r\n  - b\r\n---\r\n本文')
+  })
+  it('並びとして読めない項目に並びを渡されても、書いてあったとおりに残す', () => {
+    const source = '---\nimages: /image/a.webp\n---\n'
+    assert.strictEqual(rewrite(source, 'images', ['x']), source)
   })
 })

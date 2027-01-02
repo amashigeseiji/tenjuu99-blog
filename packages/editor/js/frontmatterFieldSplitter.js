@@ -184,3 +184,60 @@ export function splitFrontmatterFields(content) {
     body: rest.slice(lineBreak.length),
   }
 }
+
+/**
+ * 項目の値を、値の並びとして読んだ結果。style がファイル上の書き方で、'inline' が配列
+ * （`["a", "b"]`）、'list' が行頭記号で並べたリスト。indent はリストの行頭の字下げ。
+ * @typedef {{ style: 'inline', values: string[] } | { style: 'list', values: string[], indent: string }} ValueList
+ */
+
+const DEFAULT_LIST_INDENT = '  '
+
+/**
+ * 値ひとつ分の書き方（リストの1行、または1行の値）を、サイトを作る側と同じ読み方で値にする。
+ * JSON として読めればその値、引用符（`'`）でくるまれていれば中身、どちらでもなければ書いてあるとおりの文字。
+ * @param {string} raw
+ * @returns {unknown}
+ */
+export function readScalar(raw) {
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return raw.length >= 2 && raw.startsWith("'") && raw.endsWith("'") ? raw.slice(1, -1) : raw
+  }
+}
+
+/**
+ * 文字列だけが並んだ配列かを調べる。
+ * @param {unknown} value
+ * @returns {value is string[]}
+ */
+const isStringArray = (value) => Array.isArray(value) && value.every(item => typeof item === 'string')
+
+/**
+ * @vocab 項目分解器
+ * @test tests/editor/frontmatterFieldSplitter.test.js
+ * 項目の値を、値の並びとして読む（ #値が複数ある項目 ）。
+ * ファイル上の書き方が配列でもリストでも、同じ値の並びになる。書き方は、書き戻すときのために一緒に答える。
+ * 値の無い項目は、空のリストとして読む。
+ * 文字列の並びとして読めない値（1つの文字列、オブジェクト、文字列でない値の並び）には null を答える。
+ * @param {FrontmatterField} field
+ * @returns {ValueList|null}
+ */
+export function readValueList(field) {
+  if (field.value === '') return { style: 'list', values: [], indent: DEFAULT_LIST_INDENT }
+  if (field.value.startsWith('\n')) {
+    // 項目名の行に値が無く、次の行からリストが続いている
+    const items = field.lines.slice(1).map(line => line.match(LIST_ITEM_REGEXP)).filter(Boolean)
+    const values = items.map(matched => readScalar(matched[1].trim()))
+    if (items.length === 0 || !isStringArray(values)) return null
+    return { style: 'list', values, indent: items[0][0].match(/^\s*/)[0] }
+  }
+  if (!field.value.startsWith('[')) return null
+  try {
+    const values = JSON.parse(field.value)
+    return isStringArray(values) ? { style: 'inline', values } : null
+  } catch {
+    return null
+  }
+}

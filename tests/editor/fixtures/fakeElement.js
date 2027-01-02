@@ -10,6 +10,8 @@ export function createFakeElement(tag = 'div') {
   Object.assign(el, {
     tag, children: [], attributes: {}, dataset: {}, style: {},
     hidden: false, textContent: '', className: '', value: '', parent: null,
+    focused: false,
+    focus() { el.focused = true },
     setAttribute(name, value) { el.attributes[name] = String(value) },
     getAttribute(name) { return el.attributes[name] ?? null },
     append(...nodes) { nodes.forEach(node => { node.parent = el }); el.children.push(...nodes) },

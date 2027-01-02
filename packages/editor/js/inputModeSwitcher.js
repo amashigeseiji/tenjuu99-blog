@@ -19,7 +19,7 @@ const NOT_SPLITTABLE_NOTICE = 'フロントマターを項目に分けられな�
  * - 記事を開いたとき（全文が入れ替わったとき）は、使い手が refresh を呼び、覚えている入力モードで出しなおす
  * @param {{ fullTextarea: HTMLTextAreaElement, bodyTextarea: HTMLTextAreaElement, formEl: HTMLElement,
  *           buttons: { textarea: HTMLElement, form: HTMLElement },
- *           render: (fields: import('./frontmatterFieldSplitter.js').FrontmatterField[]) => import('./frontmatterFormRenderer.js').FieldInput[],
+ *           render: (fields: import('./frontmatterFieldSplitter.js').FrontmatterField[]) => import('./frontmatterFormRenderer.js').FieldEntry[],
  *           synchronizer: Pick<ReturnType<typeof import('./fullTextSynchronizer.js').createFullTextSynchronizer>, 'start'|'stop'>,
  *           memory: ReturnType<typeof import('./inputModeMemory.js').createInputModeMemory>,
  *           notify: (message: string) => void,
@@ -54,9 +54,9 @@ export function createInputModeSwitcher({ fullTextarea, bodyTextarea, formEl, bu
       notify(NOT_SPLITTABLE_NOTICE)
       return false
     }
-    const inputs = render(result.segments.filter(segment => segment.kind === 'field'))
+    const entries = render(result.segments.filter(segment => segment.kind === 'field'))
     bodyTextarea.value = result.body
-    synchronizer.start(result, inputs)
+    synchronizer.start(result, entries)
     show('form')
     notify('')
     return true

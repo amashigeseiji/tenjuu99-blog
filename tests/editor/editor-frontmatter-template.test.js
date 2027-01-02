@@ -126,6 +126,28 @@ describe('テンプレートインジェクター は フロントマターテ�
   })
 })
 
+describe('テンプレートインジェクターは、項目ごとにまとめた定義から既定値を取り出して、フロントマターの雛形を作ることができる', () => {
+  it('項目ごとにまとめた定義は、その既定値が値として入る', () => {
+    const template = { path_prefix: 'book/', fields: { title: '', language: { default: 'ja' }, cover: { type: 'image', default: '/image/no-cover.webp' } } }
+    assert.strictEqual(buildFrontmatterString(template, 'my-book'), '---\ntitle: my-book\nlanguage: ja\ncover: /image/no-cover.webp\n---\n')
+  })
+  it('既定値を書いていない定義は、値が空の項目になる', () => {
+    const template = { path_prefix: 'book/', fields: { title: '', images: { type: 'image', multiple: true } } }
+    assert.strictEqual(buildFrontmatterString(template, 'my-book'), '---\ntitle: my-book\nimages: \n---\n')
+  })
+  it('今までの書き方（項目名: 既定値）と混ぜて書いても、書いた順に並ぶ', () => {
+    const template = { path_prefix: 'book/', fields: { title: '', price: '0', images: { type: 'image', multiple: true, default: '' }, language: 'ja' } }
+    assert.strictEqual(buildFrontmatterString(template, 'b'), '---\ntitle: b\nprice: 0\nimages: \nlanguage: ja\n---\n')
+  })
+  it('fields を書いていない設定でも、title だけの雛形を作る', () => {
+    assert.strictEqual(buildFrontmatterString({ path_prefix: 'memo/' }, 'a'), '---\ntitle: a\n---\n')
+  })
+  it('title は、項目ごとにまとめた定義で書かれていても、ファイル名から作る', () => {
+    const template = { path_prefix: 'book/', fields: { title: { default: 'placeholder' } } }
+    assert.strictEqual(buildFrontmatterString(template, 'actual'), '---\ntitle: actual\n---\n')
+  })
+})
+
 // ─── テンプレートレゾルバー ───────────────────────────────────────
 
 describe('テンプレートレゾルバー は テンプレート設定をサーバーから取得できる', () => {

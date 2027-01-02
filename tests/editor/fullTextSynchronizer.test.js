@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert'
 import { createFullTextSynchronizer } from '../../packages/editor/js/fullTextSynchronizer.js'
-import { splitFrontmatterFields } from '../../packages/editor/js/frontmatterFieldSplitter.js'
+import { splitFrontmatterFields, readValueList } from '../../packages/editor/js/frontmatterFieldSplitter.js'
+import { createValueListEditor } from '../../packages/editor/js/valueListEditor.js'
 import { createFakeTextarea } from './fixtures/fakeTextarea.js'
 
 const article = '---\ntitle: 旅の記録\ncover: "/image/a.png"\n---\n本文'
@@ -14,7 +15,7 @@ const setup = () => {
   const synchronizer = createFullTextSynchronizer({ fullTextarea, bodyTextarea, onSynced: () => synced++ })
   const inputs = split.segments
     .filter(segment => segment.kind === 'field')
-    .map(field => ({ index: field.index, name: field.name, kind: null, input: createFakeTextarea(field.value) }))
+    .map(field => ({ index: field.index, name: field.name, input: createFakeTextarea(field.value) }))
   /** 欄（または本文）に打つ */
   const type = (el, value) => { el.value = value; el.dispatchEvent(new Event('input')) }
   return { fullTextarea, bodyTextarea, split, inputs, synchronizer, type, syncedCount: () => synced }
@@ -64,5 +65,44 @@ describe('全文同期器は、欄や本文への入力を記事の全文に反�
     synchronizer.start(split, [])
     type(inputs[0].input, '古い欄')
     assert.strictEqual(fullTextarea.value, article)
+  })
+})
+
+describe('全文同期器は、値の並びの書き換えを記事の全文に反映することができる', () => {
+  const listArticle = '---\ntitle: 本\nimages: ["/image/a.webp", "/image/b.webp"]\n---\n本文'
+  const setupList = () => {
+    const fullTextarea = createFakeTextarea(listArticle)
+    const split = splitFrontmatterFields(listArticle)
+    const bodyTextarea = createFakeTextarea(split.body)
+    let synced = 0
+    const synchronizer = createFullTextSynchronizer({ fullTextarea, bodyTextarea, onSynced: () => synced++ })
+    const images = split.segments.find(segment => segment.name === 'images')
+    const list = createValueListEditor({ values: readValueList(images).values, addInput: createFakeTextarea('') })
+    const entries = [{ index: images.index, name: 'images', list }]
+    return { fullTextarea, split, synchronizer, list, entries, syncedCount: () => synced }
+  }
+
+  it('値を足す・外す・入れ替えると、その項目だけが変わった全文になる', () => {
+    const { fullTextarea, split, synchronizer, list, entries } = setupList()
+    synchronizer.start(split, entries)
+    list.add('/image/c.webp')
+    assert.strictEqual(fullTextarea.value, listArticle.replace('"/image/b.webp"]', '"/image/b.webp", "/image/c.webp"]'))
+    list.remove(0)
+    list.move(1, -1)
+    assert.strictEqual(fullTextarea.value, '---\ntitle: 本\nimages: ["/image/c.webp", "/image/b.webp"]\n---\n本文')
+  })
+  it('並びを書き換えるたびに、保存とプレビュー更新の契機を知らせる', () => {
+    const { split, synchronizer, list, entries, syncedCount } = setupList()
+    synchronizer.start(split, entries)
+    list.add('/image/c.webp')
+    list.remove(0)
+    assert.strictEqual(syncedCount(), 2)
+  })
+  it('始めなおすと、前の並びの書き換えは反映しない', () => {
+    const { fullTextarea, split, synchronizer, list, entries } = setupList()
+    synchronizer.start(split, entries)
+    synchronizer.start(split, [])
+    list.add('/image/c.webp')
+    assert.strictEqual(fullTextarea.value, listArticle)
   })
 })

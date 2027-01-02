@@ -10,7 +10,7 @@ import { previewHtml } from '../editor/fixtures/previewContent.js'
 test.describe.configure({ mode: 'serial' })
 
 const srcDir = path.join(process.cwd(), 'src-sample')
-// blog.json の frontmatter_templates に、この置き場所の項目の種類（cover: 画像）が決めてある
+// blog.json の frontmatter_templates に、この置き場所の項目の定義（cover: 画像の型、など）が書いてある
 const workDir = 'acceptance-frontmatter-form'
 const pagesDir = path.join(srcDir, 'pages', workDir)
 const imageDir = path.join(srcDir, 'image', workDir)
@@ -248,6 +248,11 @@ test.describe('US-01: フロントマターを項目ごとの欄で書き、テ�
     expect(body.y + body.height).toBeLessThanOrEqual(viewport.height)
     // And: 収まらない項目の欄は、欄の並びの中でスクロールして見られる
     expect(await form(page).evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
+    // And: フォーム全体の高さは編集領域の4割までにとどまり、本文の欄のほうが広い
+    const formBox = (await form(page).boundingBox())!
+    const area = (await page.locator('#formMode').boundingBox())!
+    expect(formBox.height).toBeLessThanOrEqual(area.height * 0.4 + 1)
+    expect(body.height).toBeGreaterThan(formBox.height)
   })
 
   test('シナリオ 6: どちらの書き方でも、保存・プレビュー・公開が今までと同じに働く', async ({ page }) => {
@@ -327,8 +332,8 @@ test.describe('US-02: 既にある画像を、パスを調べずに本文に入�
     await expect(completionWindow(page)).toBeHidden()
   })
 
-  test('種類の決められていない項目の欄では、候補は出ない', async ({ page }) => {
-    // Given: フォームモードで記事を開いている（title には種類が決められていない）
+  test('型の指定が無い項目の欄では、候補は出ない', async ({ page }) => {
+    // Given: フォームモードで記事を開いている（title には型の指定が無い）
     await openWorkArticle(page, '---\ntitle:\ncover:\n---\n本文\n')
     await switchToForm(page)
 
@@ -339,5 +344,232 @@ test.describe('US-02: 既にある画像を、パスを調べずに本文に入�
     // Then: 候補は出ず、打った文字がそのまま入る
     await expect(field(page, 'title')).toHaveValue('frontmatter-form-cover')
     await expect(completionWindow(page)).toBeHidden()
+  })
+})
+
+// ─── フェーズ2: 項目の型と定義、値が複数ある項目 ─────────────────────────────────
+// blog.json の frontmatter_templates には、この置き場所について、項目ごとにまとめた定義
+// （cover: 画像／images: 画像を何枚も並べる／tags: 文字列を並べる／language: 既定値 ja）が書いてある。
+// その下の legacy/ には、項目名と既定値だけを並べた今までの書き方の設定が書いてある
+
+/** 値が1つの項目の、名前と欄をまとめた行 */
+const rowOf = (page: Page, name: string) => form(page).locator('label').filter({ has: page.getByLabel(name, { exact: true }) })
+/** 値が複数ある項目の欄（項目の名前で引く） */
+const listField = (page: Page, name: string) => form(page).getByRole('group', { name, exact: true })
+/** 値が複数ある項目の欄に並んだ、値1つずつの行 */
+const listItems = (page: Page, name: string) => listField(page, name).getByRole('listitem')
+/** 値が複数ある項目の、足す欄 */
+const addInput = (page: Page, name: string) => listField(page, name).getByRole('textbox')
+/** 既にサイトにある画像をもう2枚置く（並びの材料） */
+const extraImages = ['frontmatter-form-page-1.png', 'frontmatter-form-page-2.png']
+const urlOf = (name: string) => `/image/${workDir}/${name}`
+const [coverUrl, page1Url, page2Url] = [imageUrl, urlOf(extraImages[0]), urlOf(extraImages[1])]
+
+test.beforeAll(async () => {
+  for (const name of extraImages) fs.writeFileSync(path.join(imageDir, name), TINY_PNG)
+})
+
+/** 新規作成タブから、記事を新しく作って開く */
+async function createArticle(page: Page, filename: string) {
+  const templatesLoaded = page.waitForResponse(res => res.url().includes('/get_frontmatter_templates'))
+  await gotoWithRetry(page, '/editor')
+  await templatesLoaded
+  // サイドバーは閉じた状態で始まることがある
+  if (await page.locator('main').evaluate(el => el.classList.contains('sidebar-close'))) {
+    await page.locator('.sidebar-toggle').click()
+  }
+  await page.getByRole('tab', { name: '新規作成' }).click()
+  await page.locator('#newFileName').fill(filename)
+  await page.locator('#confirmNewFile').click()
+  await expect(fullTextarea(page)).toHaveValue(/title:/)
+}
+
+test.describe('US-01: フロントマターを項目ごとに型に合った欄で書き、テキストエリアとも行き来する（項目の型）', () => {
+  test('シナリオ 7: 項目の欄の形が、型で決まる', async ({ page }) => {
+    // Given: サイトの設定で、cover に画像の型が、title に型の指定なしで既定値だけが書かれている
+    // And: その設定が当たる記事を開いている
+    await openWorkArticle(page, `---\ntitle: 型のある記事\ncover: ${coverUrl}\n---\n本文\n`)
+
+    // When: フォームモードに切り替える
+    await switchToForm(page)
+
+    // Then: 画像の型の項目は、画像を入れる欄になっている（入っている画像が見える）
+    const coverRow = rowOf(page, 'cover')
+    await expect(field(page, 'cover')).toHaveValue(coverUrl)
+    await expect(coverRow.locator('img')).toBeVisible()
+    await expect(coverRow.locator('img')).toHaveAttribute('src', coverUrl)
+
+    // And: 型の指定が無い項目は、1行の入力欄になっている
+    const titleRow = rowOf(page, 'title')
+    await expect(field(page, 'title')).toHaveJSProperty('tagName', 'INPUT')
+    await expect(titleRow.locator('img')).toHaveCount(0)
+  })
+})
+
+test.describe('US-04: 値が複数ある項目に、値を1つずつ足し、外し、順番を入れ替える', () => {
+  const threeImages = `---\ntitle: 本\nimages: ["${coverUrl}", "${page1Url}", "${page2Url}"]\n---\n{{images}}\n`
+
+  test('シナリオ 2: 値を外す', async ({ page }) => {
+    // Given: フォームモードで、images に画像が3枚並んだ記事を開いている
+    await openWorkArticle(page, threeImages)
+    await switchToForm(page)
+    await expect(listItems(page, 'images')).toHaveCount(3)
+
+    // When: 2枚目を外す
+    await listItems(page, 'images').nth(1).getByRole('button', { name: '外す' }).click()
+
+    // Then: images の欄の並びが、すぐに2枚になる
+    await expect(listItems(page, 'images')).toHaveCount(2)
+    await expect(listItems(page, 'images').nth(1)).toContainText(page2Url)
+
+    // And: 保存されたファイルの images には、残した2枚のパスだけが並んでいる
+    await expect.poll(savedFile).toBe(threeImages.replace(`, "${page1Url}"`, ''))
+  })
+
+  test('シナリオ 3: 順番を入れ替える', async ({ page }) => {
+    // Given: フォームモードで、images に画像が3枚並んだ記事を開いている
+    await openWorkArticle(page, threeImages)
+    await switchToForm(page)
+
+    // When: 3枚目を先頭へ入れ替える
+    await listItems(page, 'images').nth(2).getByRole('button', { name: '前へ' }).click()
+    await listItems(page, 'images').nth(1).getByRole('button', { name: '前へ' }).click()
+
+    // Then: images の欄の並びが、すぐに入れ替わる
+    await expect(listItems(page, 'images').nth(0)).toContainText(page2Url)
+    await expect(listItems(page, 'images').nth(1)).toContainText(coverUrl)
+    await expect(listItems(page, 'images').nth(2)).toContainText(page1Url)
+
+    // And: プレビューのページで、先頭の画像が入れ替えた画像になっている
+    // （この置き場所のページは、本文に images をその順のまま出す）
+    await expect.poll(async () => {
+      const html = await previewHtml(page)
+      const positions = [page2Url, coverUrl, page1Url].map(url => html.indexOf(url))
+      return positions.every(position => position !== -1) && positions[0] < positions[1] && positions[1] < positions[2]
+    }).toBe(true)
+  })
+
+  test('シナリオ 4: ファイル上の書き方が違っても、同じように並ぶ', async ({ page }) => {
+    // Given: images が1行の配列で書かれた記事と、リストで書かれた記事がある
+    const inline = `---\ntitle: 本\nimages: ["${coverUrl}", "${page1Url}"]\n---\n本文\n`
+    const list = `---\ntitle: 本\nimages:\n  - ${coverUrl}\n  - ${page1Url}\n---\n本文\n`
+
+    for (const content of [inline, list]) {
+      // When: フォームモードで開く
+      await openWorkArticle(page, content)
+      await switchToForm(page)
+
+      // Then: images の欄に画像が1枚ずつ並んでいる（どの画像かが見て分かる）
+      await expect(listItems(page, 'images')).toHaveCount(2)
+      await expect(listItems(page, 'images').nth(0)).toContainText(coverUrl)
+      await expect(listItems(page, 'images').nth(1)).toContainText(page1Url)
+      await expect(listItems(page, 'images').nth(0).locator('img')).toBeVisible()
+
+      // When: images には触らず、題名の欄だけを書き換える
+      await field(page, 'title').fill('書き換えた題名')
+
+      // Then: 保存されたファイルでは、images の書き方が元のままである
+      await expect.poll(savedFile).toBe(content.replace('title: 本', 'title: 書き換えた題名'))
+    }
+  })
+
+  test('シナリオ 5: 既にある画像を、並びに足す', async ({ page }) => {
+    // Given: フォームモードで、images に画像が1枚並んだ記事を開いている
+    await openWorkArticle(page, `---\ntitle: 本\nimages: ["${coverUrl}"]\n---\n本文\n`)
+    await switchToForm(page)
+    await expect(listItems(page, 'images')).toHaveCount(1)
+
+    // When: images の欄で、サイトに既にある画像の名前の一部を打ち、出た候補から選ぶ
+    await addInput(page, 'images').focus()
+    await page.keyboard.type('frontmatter-form-page-1')
+    await expect(completionWindow(page).getByRole('option')).toHaveCount(1)
+    await page.keyboard.press('Enter')
+
+    // Then: その画像が2枚目として並ぶ
+    await expect(listItems(page, 'images')).toHaveCount(2)
+    await expect(listItems(page, 'images').nth(1)).toContainText(page1Url)
+    await expect(addInput(page, 'images')).toHaveValue('')
+
+    // And: 保存されたファイルの images には、2枚のパスが並んでいる
+    await expect.poll(savedFile).toBe(`---\ntitle: 本\nimages: ["${coverUrl}", "${page1Url}"]\n---\n本文\n`)
+  })
+})
+
+test.describe('US-05: 項目の型と既定値を、項目ごとに一か所にまとめて書く', () => {
+  test('シナリオ 1: 項目ごとにまとめて書いた定義が、既存の記事にも新しい記事にも効く', async ({ page }) => {
+    // Given: サイトの設定で、この置き場所について、images に「画像を何枚も並べる型」と既定値を、
+    //        language に既定値だけを、項目の名前の下にまとめて書いてある（title は今までの書き方）
+    // When: その置き場所の既存の記事をフォームモードで開く
+    await openWorkArticle(page, `---\ntitle: 既にある本\nimages:\n  - ${coverUrl}\n---\n本文\n`)
+    await switchToForm(page)
+
+    // Then: images は画像を並べる欄、title は1行の入力欄になっている
+    await expect(listItems(page, 'images')).toHaveCount(1)
+    await expect(field(page, 'title')).toHaveJSProperty('tagName', 'INPUT')
+
+    // When: その置き場所に新しい記事を作る
+    await modeButton(page, 'テキストエリア').click()
+    await createArticle(page, `${workDir}/new-book.md`)
+
+    // Then: 新しい記事のフロントマターに、書いておいた既定値が入っている
+    await expect(fullTextarea(page)).toHaveValue(/^language: ja$/m)
+    await expect(fullTextarea(page)).toHaveValue(/^images: ?$/m)
+
+    // And: images は画像を並べる欄、title は1行の入力欄になっている
+    await switchToForm(page)
+    await expect(listField(page, 'images')).toBeVisible()
+    await expect(listItems(page, 'images')).toHaveCount(0)
+    await expect(field(page, 'title')).toHaveValue('new-book')
+    await expect(field(page, 'language')).toHaveValue('ja')
+  })
+
+  test('シナリオ 2: 今までの書き方の設定でも、今までどおり新しい記事を作れる', async ({ page }) => {
+    // Given: サイトの設定が、項目名と既定値だけを並べた今までの書き方になっている（legacy/）
+    // When: その設定が当たる置き場に新しい記事を作る
+    await createArticle(page, `${workDir}/legacy/old-style.md`)
+
+    // Then: 新しい記事のフロントマターに、今までと同じ既定値が入っている
+    await expect(fullTextarea(page)).toHaveValue('---\ntitle: old-style\nprice: 0\nlanguage: ja\n---\n')
+
+    // When: その記事をフォームモードで開く
+    await switchToForm(page)
+
+    // Then: どの項目も、1行の入力欄として並んでいる
+    for (const name of ['title', 'price', 'language']) {
+      await expect(field(page, name)).toHaveJSProperty('tagName', 'INPUT')
+    }
+    await expect(form(page).getByRole('group')).toHaveCount(0)
+    await expect(form(page).locator('img')).toHaveCount(0)
+  })
+})
+
+// 維持される既存の行為: act-0027（入れる場所が、画像を何枚も並べる項目の足す欄でも）
+// 既存 witness: tests/acceptance/editor-writing-assist.spec.ts#US-02: 既にある画像を、パスを調べずに本文に入れる
+test.describe('US-02: 既にある画像を、パスを調べずに本文に入れる（画像を何枚も並べる項目でも）', () => {
+  test('足す欄で打ち始めると候補が出て、選ぶと画像が並びの最後に足される', async ({ page }) => {
+    // Given: サイトに画像が既にあり、作成者がフォームモードで記事を開いている（images は画像を何枚も並べる項目）
+    await openWorkArticle(page, `---\ntitle: 本\nimages:\n  - ${page1Url}\n---\n本文\n`)
+    await switchToForm(page)
+
+    // When: 足す欄に、画像の名前の一部を打つ
+    await addInput(page, 'images').focus()
+    await page.keyboard.type('frontmatter-form-cover')
+
+    // Then: サイトにある画像の候補が出る
+    await expect(completionWindow(page).getByRole('option', { name: new RegExp(imageName) })).toBeVisible()
+    await expect(completionWindow(page).getByRole('option')).toHaveCount(1)
+
+    // When: 候補からひとつ選ぶ
+    await page.keyboard.press('Enter')
+
+    // Then: 記法ではなく画像のパスがそのまま、並びの最後に足される
+    await expect(listItems(page, 'images')).toHaveCount(2)
+    await expect(listItems(page, 'images').nth(1)).toContainText(imageUrl)
+    await expect(completionWindow(page)).toBeHidden()
+    await expect.poll(savedFile).toBe(`---\ntitle: 本\nimages:\n  - ${page1Url}\n  - ${imageUrl}\n---\n本文\n`)
+
+    // And: その画像は、記事から参照されている画像として読まれる（記事の公開対象に含まれる）
+    await gotoWithRetry(page, `/editor?image=${encodeURIComponent(`image/${imagePath}`)}`)
+    await expect(page.locator('.image-detail-references')).toContainText(workArticle)
   })
 })

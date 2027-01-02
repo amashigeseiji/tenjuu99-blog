@@ -437,6 +437,8 @@ main:not(.sidebar-close) .editor {
   padding: 6px;
   flex: 0 1 auto;
   min-height: 0;
+  /* 項目が多くても、フォーム全体は編集領域の4割までにとどめ、本文の欄を下へ押しやらない（超えた分は中でスクロールする） */
+  max-height: 40%;
   overflow-y: auto;
   border-bottom: 1px solid #666;
 }
@@ -464,6 +466,55 @@ textarea.frontmatter-field-value {
   resize: vertical;
   background: #e4e4e4;
   color: #666;
+}
+.frontmatter-field-thumb {
+  grid-column: 2;
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border: 1px solid #999;
+  border-radius: 3px;
+  background: #e4e4e4;
+}
+.frontmatter-field-thumb[hidden] {
+  display: none;
+}
+.frontmatter-field-list-body,
+.frontmatter-field-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.frontmatter-field-item,
+.frontmatter-field-add {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.frontmatter-field-item-value {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.frontmatter-field-add .frontmatter-field-value {
+  flex: 1 1 0;
+}
+.frontmatter-field-button {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border: 1px solid #999;
+  border-radius: 3px;
+  background: #f4f4f4;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+.frontmatter-field-button:disabled {
+  color: #aaa;
+  cursor: default;
 }
 .frontmatter-field-note {
   grid-column: 2;

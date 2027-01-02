@@ -15,10 +15,29 @@
     {
       "path_prefix": "acceptance-frontmatter-form/",
       "fields": {
-        "title": ""
-      },
-      "kinds": {
-        "cover": "image"
+        "title": "",
+        "cover": {
+          "type": "image"
+        },
+        "images": {
+          "type": "image",
+          "multiple": true,
+          "default": ""
+        },
+        "tags": {
+          "multiple": true
+        },
+        "language": {
+          "default": "ja"
+        }
+      }
+    },
+    {
+      "path_prefix": "acceptance-frontmatter-form/legacy/",
+      "fields": {
+        "title": "",
+        "price": "0",
+        "language": "ja"
       }
     },
     {
@@ -30,10 +49,15 @@
         "publisher": "",
         "isbn": "",
         "language": "ja",
-        "in_stock": "true"
-      },
-      "kinds": {
-        "cover": "image"
+        "in_stock": "true",
+        "cover": {
+          "type": "image"
+        },
+        "images": {
+          "type": "image",
+          "multiple": true,
+          "default": ""
+        }
       }
     }
   ],
