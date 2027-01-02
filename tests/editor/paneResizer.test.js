@@ -82,6 +82,7 @@ describe('作成者は、境目をドラッグして領域の大きさを変え�
   const makeDoc = () => {
     const properties = new Map()
     const handles = { '#sidebarResizer': makeHandle(), '#previewResizer': makeHandle(), '#formResizer': makeHandle() }
+    const form = { inert: false, ...makeRect({ left: 300, right: 650, top: 30, width: 350, height: 200 }) }
     const elements = {
       ...handles,
       'main': { classList: makeClassList() },
@@ -89,10 +90,10 @@ describe('作成者は、境目をドラッグして領域の大きさを変え�
       '.textareaAndPreview': makeRect({ left: 300, right: 1000, top: 30, width: 700, height: 500 }),
       '.preview': makeRect({ left: 650, right: 1000, top: 30, width: 350, height: 500 }),
       '#formMode': makeRect({ left: 300, right: 650, top: 30, width: 350, height: 500 }),
-      '#frontmatterForm': makeRect({ left: 300, right: 650, top: 30, width: 350, height: 200 }),
+      '#frontmatterForm': form,
     }
     return {
-      properties, handles, main: elements.main,
+      properties, handles, form, main: elements.main,
       documentElement: {
         style: {
           setProperty: (name, value) => properties.set(name, value),
@@ -150,10 +151,53 @@ describe('作成者は、境目をドラッグして領域の大きさを変え�
     handle.listeners.pointerdown(pointer({ clientY: 230 }))
     handle.listeners.pointermove(pointer({ clientY: 130 }))
     assert.strictEqual(doc.properties.get('--frontmatter-form-height'), '20%')
+    assert.strictEqual(doc.form.inert, false)
     handle.listeners.pointermove(pointer({ clientY: 10 }))
     handle.listeners.pointerup(pointer({ clientY: 10 }))
     assert.strictEqual(doc.properties.get('--frontmatter-form-height'), '0%')
     assert.deepStrictEqual(memory.recall(), { form: 0 })
+  })
+
+  it('フォーム領域を閉じているあいだは、中の欄をフォーカスの対象から外し、開くと戻す', () => {
+    const doc = makeDoc()
+    const memory = createPaneSizeMemory(createFakeStorage())
+    memory.remember('form', 0)
+    initPaneResizers({ doc, win, memory })
+    assert.strictEqual(doc.form.inert, true)
+    const handle = doc.handles['#formResizer']
+    handle.listeners.pointerdown(pointer({ clientY: 30 }))
+    handle.listeners.pointermove(pointer({ clientY: 130 }))
+    handle.listeners.pointerup(pointer({ clientY: 130 }))
+    assert.strictEqual(doc.form.inert, false)
+    handle.listeners.keydown({ key: 'ArrowUp', preventDefault() {} })
+    assert.strictEqual(doc.form.inert, false)
+  })
+
+  it('ウィンドウを狭めると、サイドバーの幅を画面の幅に収めて出しなおし、広げると決めた幅に戻す（覚えた幅は書き換えない）', () => {
+    const doc = makeDoc()
+    const memory = createPaneSizeMemory(createFakeStorage())
+    memory.remember('sidebar', 800)
+    const listeners = {}
+    const resizable = { innerWidth: 2000, addEventListener: (ev, fn) => { listeners[ev] = fn } }
+    initPaneResizers({ doc, win: resizable, memory })
+    assert.strictEqual(doc.properties.get('--sidebar-width'), '800px')
+    resizable.innerWidth = 700
+    listeners.resize()
+    assert.strictEqual(doc.properties.get('--sidebar-width'), '490px')
+    assert.deepStrictEqual(memory.recall(), { sidebar: 800 })
+    resizable.innerWidth = 2000
+    listeners.resize()
+    assert.strictEqual(doc.properties.get('--sidebar-width'), '800px')
+  })
+
+  it('サイドバーの幅を決めていなければ、ウィンドウの大きさが変わっても幅を当てない', () => {
+    const doc = makeDoc()
+    const listeners = {}
+    const resizable = { innerWidth: 2000, addEventListener: (ev, fn) => { listeners[ev] = fn } }
+    initPaneResizers({ doc, win: resizable, memory: createPaneSizeMemory(createFakeStorage()) })
+    resizable.innerWidth = 700
+    listeners.resize()
+    assert.strictEqual(doc.properties.has('--sidebar-width'), false)
   })
 
   it('押していないあいだのポインタの動きでは、大きさを変えない', () => {
@@ -179,7 +223,9 @@ describe('作成者は、境目をドラッグして領域の大きさを変え�
     memory.remember('form', 0)
     initPaneResizers({ doc, win, memory })
     assert.strictEqual(doc.properties.get('--frontmatter-form-height'), '0%')
+    assert.strictEqual(doc.form.inert, true)
     doc.handles['#formResizer'].listeners.dblclick(pointer())
+    assert.strictEqual(doc.form.inert, false)
     assert.strictEqual(doc.properties.has('--frontmatter-form-height'), false)
     assert.deepStrictEqual(memory.recall(), {})
   })

@@ -101,9 +101,14 @@ export function createPaneSizeMemory(storage) {
  * - 境目にフォーカスして矢印キーを押すと、一段ずつ変わる
  * - 境目をダブルクリックすると、もとの大きさに戻り、覚えた大きさを忘れる
  * - 覚えている大きさがあれば、開いたときにその大きさで出す
+ * - ウィンドウの大きさが変わったら、作成者が決めたサイドバーの幅を、いまの画面の幅に収めて出しなおす
+ *   （広い画面で決めた幅のままウィンドウを狭めて、編集領域が画面の外へ出ないように）。
+ *   覚えている幅は書き換えないので、ウィンドウを広げれば、決めた幅に戻る
+ * - フォーム領域を閉じているあいだ（高さ 0）は、中の欄をフォーカスの対象から外す
+ *   （見えない欄に Tab キーで入らないように）。境目そのものはフォーカスを受ける
  * ドラッグのあいだは main に `pane-resizing` を付ける（CSS が、大きさの変化のアニメーションと文字の選択を止める）。
  * ポインタはつまみが捕まえたままにするので、プレビューの iframe の上を通っても動きを取りこぼさない。
- * @param {{ doc?: Document, win?: Pick<Window, 'innerWidth'>,
+ * @param {{ doc?: Document, win?: Pick<Window, 'innerWidth'> & Partial<Pick<Window, 'addEventListener'>>,
  *           memory?: ReturnType<typeof createPaneSizeMemory> }} [options]
  */
 export function initPaneResizers({ doc = document, win = window, memory = createPaneSizeMemory() } = {}) {
@@ -111,6 +116,17 @@ export function initPaneResizers({ doc = document, win = window, memory = create
   const rootStyle = doc.documentElement.style
   const rectOf = (selector) => doc.querySelector(selector).getBoundingClientRect()
   const percent = (part, whole) => whole > 0 ? part / whole * 100 : 0
+  /** @type {number|null} 作成者が決めたサイドバーの幅（決めていなければ null）。画面の幅に収める前の値 */
+  let wantedSidebarWidth = null
+
+  /**
+   * フォーム領域を閉じているあいだだけ、中の欄をフォーカスの対象から外す。
+   * @param {boolean} closed
+   */
+  const setFormClosed = (closed) => {
+    const form = doc.querySelector('#frontmatterForm')
+    if (form) form.inert = closed
+  }
 
   /**
    * 領域の大きさを範囲に収めて画面に出す。
@@ -122,7 +138,19 @@ export function initPaneResizers({ doc = document, win = window, memory = create
     const spec = PANE_SPECS[pane]
     const clamped = clampPaneSize(pane, size, { viewportWidth: win.innerWidth })
     rootStyle.setProperty(spec.property, `${clamped}${spec.unit}`)
+    if (pane === 'sidebar') wantedSidebarWidth = clamped
+    if (pane === 'form') setFormClosed(clamped === 0)
     return clamped
+  }
+
+  /**
+   * 領域をもとの大きさに戻す。
+   * @param {PaneName} pane
+   */
+  const reset = (pane) => {
+    rootStyle.removeProperty(PANE_SPECS[pane].property)
+    if (pane === 'sidebar') wantedSidebarWidth = null
+    if (pane === 'form') setFormClosed(false)
   }
 
   /**
@@ -158,7 +186,24 @@ export function initPaneResizers({ doc = document, win = window, memory = create
     },
   }
 
-  for (const [pane, size] of Object.entries(memory.recall())) apply(pane, size)
+  /**
+   * 作成者が決めたサイドバーの幅を、いまの画面の幅に収めて出す。決めた幅そのものは保つ
+   * （apply は画面に出した幅を「決めた幅」として控えるので、出したあとで戻す）。
+   * @param {number} width 作成者が決めた幅
+   */
+  const showSidebarWithin = (width) => {
+    apply('sidebar', width)
+    wantedSidebarWidth = width
+  }
+
+  for (const [pane, size] of Object.entries(memory.recall())) {
+    if (pane === 'sidebar') showSidebarWithin(size)
+    else apply(pane, size)
+  }
+
+  win.addEventListener?.('resize', () => {
+    if (wantedSidebarWidth !== null) showSidebarWithin(wantedSidebarWidth)
+  })
 
   for (const [pane, { handle: selector, fromPointer, current, keys }] of Object.entries(panes)) {
     const handle = doc.querySelector(selector)
@@ -187,7 +232,7 @@ export function initPaneResizers({ doc = document, win = window, memory = create
     handle.addEventListener('pointerup', finish)
     handle.addEventListener('pointercancel', finish)
     handle.addEventListener('dblclick', () => {
-      rootStyle.removeProperty(PANE_SPECS[pane].property)
+      reset(pane)
       memory.forget(pane)
     })
     handle.addEventListener('keydown', (e) => {
