@@ -676,3 +676,19 @@ describe('複数行文字列は、行末がバックスラッシュでも改行�
     assert.strictEqual(result.description, 'a\\\nb')
   })
 })
+
+describe('複数行文字列は、CRLF で書いても LF で書いたときと同じ値になる', () => {
+  it('3行以上の値でも、途中の改行に CR が残らない', () => {
+    const crlf = parseFrontmatter('---\r\ndescription: "a\r\nb\r\nc"\r\ntitle: T\r\n---\r\n# 本文')
+    const lf = parseFrontmatter('---\ndescription: "a\nb\nc"\ntitle: T\n---\n# 本文')
+
+    assert.strictEqual(crlf.description, 'a\nb\nc')
+    assert.strictEqual(crlf.description, lf.description)
+    assert.strictEqual(crlf.title, 'T')
+  })
+  it('JSON として読めず外側のクォートだけ外す場合も、CR が残らない', () => {
+    const result = parseFrontmatter('---\r\ndescription: "a\\qx\r\nb\r\nc"\r\n---\r\n# 本文')
+
+    assert.strictEqual(result.description, 'a\\qx\nb\nc')
+  })
+})
