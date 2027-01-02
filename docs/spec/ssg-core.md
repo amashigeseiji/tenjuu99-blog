@@ -41,7 +41,7 @@ url: /custom-url
 
 | 変数名 | デフォルト値 | 説明 |
 |--------|-------------|------|
-| `name` | ファイル名（拡張子なし） | ページの内部名 |
+| `name` | ファイル名（拡張子なし） | ページの内部名。ページディレクトリからの相対パスから拡張子を除いたもの（例: `post/1.md` → `post/1`） |
 | `title` | `name` の値 | ページタイトル |
 | `url` | `/${name}` | URLパス（出力先も決定する。後述）。`pages/index.md` では `/index`（`full_url` では `/`） |
 | `description` | `""`（描画時に本文先頭150文字で補われる） | ページ説明。インデックス時点（フック・ヘルパーから見える値）は空文字 |
@@ -63,6 +63,10 @@ url: /custom-url
 | `__output` | 自動生成 | 出力ファイルパス（`url` から導出） |
 | `__filetype` | 拡張子 | 元ファイルの拡張子 |
 
+拡張子は、ファイル名の**最後のドット**より後ろです。ディレクトリ名やファイル名の途中にドットがあっても、そこでは切りません（`v1.2/notes.md` → `name` は `v1.2/notes`、`__filetype` は `md`／`foo.bar.md` → `name` は `foo.bar`、`__filetype` は `md`）。
+
+フロントマターの値は、書いたとおりの型（文字列・数値・真偽値など）でページ変数になります。`url` だけは例外で、文字列に揃えます（数値・真偽値は文字列にし、`null`・配列・オブジェクトはデフォルト値を使う）。`url: 123` のような記述でビルドが止まらないようにするためです。
+
 ### `url` と出力先の関係
 
 `url` フィールドはリンクの `href` に使われるだけでなく、**出力ファイルパス（`__output`）の導出元**にもなっています。
@@ -71,6 +75,8 @@ url: /custom-url
 |-------------|-----------|
 | `/foo/bar`（末尾スラッシュなし） | `/foo/bar.html` |
 | `/foo/bar/`（末尾スラッシュあり） | `/foo/bar/index.html` |
+
+`url` は `/` で始まる形に揃えられます。フロントマターで `url: foo` のように先頭スラッシュなしで書いた場合は `/foo` に補正され、`full_url`・`__output` は補正後の `url` から導出されます（`preview: true` の `/preview` 前置は補正の後）。`url` を空で書いた場合は指定なしとみなし、デフォルト値（`/${name}`）になります。
 
 フロントマターで `url` を上書きすると `__output` も再計算されるため、ファイルの物理的な配置とは無関係に出力先を変更できます。
 
@@ -618,6 +624,7 @@ src/template/category.html                 → .cache/template/category.html（�
 | `pages/sample.md` | `/sample` |
 | `pages/post/1.md` | `/post/1` |
 | `pages/index.md` | `/index`（`full_url` は `/`、出力は `/index.html`） |
+| `pages/v1.2/notes.md` | `/v1.2/notes`（拡張子は最後のドットで切る） |
 
 ### カスタムURL
 
@@ -628,6 +635,8 @@ src/template/category.html                 → .cache/template/category.html（�
 url: /custom-path
 ---
 ```
+
+先頭スラッシュなしで書いた場合（`url: custom-path`）は `/custom-path` に補正されます。
 
 ### 拡張子の扱い
 
