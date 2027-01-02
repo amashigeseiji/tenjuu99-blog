@@ -412,20 +412,31 @@ main:not(.sidebar-close) .editor {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  /* 項目が多くても入れ物の高さを押し広げない（欄の並びのほうがスクロールする） */
+  min-height: 0;
+  overflow: hidden;
+}
+/* フォームモードの中身の高さで、上のバーと下のバーを画面の外へ押し出さない */
+.textareaAndPreview {
+  min-height: 0;
+}
+.editor-options {
+  flex-shrink: 0;
 }
 .form-mode[hidden] {
   display: none;
 }
 #bodyTextArea {
-  flex: 1;
-  min-height: 0;
+  flex: 1 1 0;
+  min-height: 30%;
 }
 .frontmatter-form {
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 6px;
-  max-height: 45%;
+  flex: 0 1 auto;
+  min-height: 0;
   overflow-y: auto;
   border-bottom: 1px solid #666;
 }

@@ -224,6 +224,32 @@ test.describe('US-01: フロントマターを項目ごとの欄で書き、テ�
     await expect.poll(savedFile).toBe(content.replace('title: もとの題名', 'title: 新しい題名'))
   })
 
+  test('複数行の値や項目が多くても、画面の上下のバーが隠れず、欄のほうがスクロールする', async ({ page }) => {
+    // Given: 複数行の値をもつ項目と、たくさんの項目がある記事を開いている
+    const list = (name: string) => [`${name}:`, ...Array.from({ length: 12 }, (_, i) => `  - 項目 ${i + 1}`)]
+    const content = ['---', 'title: 長いフロントマター', ...list('tags'), ...list('authors'), ...list('notes'),
+      ...Array.from({ length: 20 }, (_, i) => `field_${i}: 値 ${i}`), '---', '本文', ''].join('\n')
+    await openWorkArticle(page, content)
+    const barsBefore = {
+      options: await page.locator('.editor-options').boundingBox(),
+      footer: await page.locator('.footer').boundingBox(),
+    }
+
+    // When: フォームモードに切り替える
+    await switchToForm(page)
+
+    // Then: 上のバーと下のバーは、テキストエリアモードのときと同じ位置・大きさのままである
+    expect(await page.locator('.editor-options').boundingBox()).toEqual(barsBefore.options)
+    expect(await page.locator('.footer').boundingBox()).toEqual(barsBefore.footer)
+    // And: 本文の欄は画面の中に見えている
+    const viewport = page.viewportSize()!
+    const body = (await bodyTextarea(page).boundingBox())!
+    expect(body.height).toBeGreaterThan(80)
+    expect(body.y + body.height).toBeLessThanOrEqual(viewport.height)
+    // And: 収まらない項目の欄は、欄の並びの中でスクロールして見られる
+    expect(await form(page).evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
+  })
+
   test('シナリオ 6: どちらの書き方でも、保存・プレビュー・公開が今までと同じに働く', async ({ page }) => {
     // Given: 書き方「項目ごと」で記事を開いている
     await openWorkArticle(page, '---\ntitle: もとの題名\n---\nもとの本文\n')
