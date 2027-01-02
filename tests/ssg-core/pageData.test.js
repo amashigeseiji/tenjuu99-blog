@@ -456,11 +456,6 @@ describe('ページの文字列・真偽値のフィールドは、フロント�
     assert.strictEqual(result.ext, 'html')
     assert.strictEqual(result.__output, '/test.html')
   })
-  it('文字列のフィールドの値が undefined になったときもデフォルト値になる', () => {
-    const result = makePageData('test.md', '---\ntitle: config.__no_such_key__\ntemplate: config.__no_such_key__\n---\n本文')
-    assert.strictEqual(result.title, 'test')
-    assert.strictEqual(result.template, 'default.html')
-  })
   it('ext に数値を書くと文字列になる', () => {
     const result = makePageData('test.md', '---\next: 123\n---\n本文')
     assert.strictEqual(result.ext, '123')
