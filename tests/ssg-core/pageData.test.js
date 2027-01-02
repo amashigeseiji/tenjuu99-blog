@@ -509,3 +509,37 @@ describe('ページの文字列・真偽値のフィールドは、フロント�
     assert.strictEqual(result.full_url, 'http://localhost:8000/test')
   })
 })
+
+describe('url を先頭スラッシュなしで書いても、url・full_url・__output が壊れない', () => {
+  it('先頭スラッシュのない url には先頭に / が補われる', () => {
+    const result = makePageData('test.md', '---\nurl: foo\n---\n本文')
+    assert.strictEqual(result.url, '/foo')
+    assert.strictEqual(result.full_url, 'http://localhost:8000/foo')
+    assert.strictEqual(result.__output, '/foo.html')
+  })
+  it('先頭スラッシュのない url が末尾スラッシュつきなら index.html に出力される', () => {
+    const result = makePageData('test.md', '---\nurl: book/\n---\n本文')
+    assert.strictEqual(result.url, '/book/')
+    assert.strictEqual(result.__output, '/book/index.html')
+  })
+  it('数値で書いた url にも先頭に / が補われる', () => {
+    const result = makePageData('test.md', '---\nurl: 123\n---\n本文')
+    assert.strictEqual(result.url, '/123')
+    assert.strictEqual(result.__output, '/123.html')
+  })
+  it('プレビューでは、/ を補った url の前に /preview が付く', () => {
+    const result = makePageData('test.md', '---\nurl: foo\npreview: true\n---\n本文')
+    assert.strictEqual(result.url, '/preview/foo')
+    assert.strictEqual(result.__output, '/preview/foo.html')
+  })
+  it('先頭スラッシュのある url は変わらない', () => {
+    const result = makePageData('test.md', '---\nurl: /foo/bar\n---\n本文')
+    assert.strictEqual(result.url, '/foo/bar')
+  })
+  it('空文字の url は例外にならず、デフォルトの url になる', () => {
+    const result = makePageData('test.md', '---\nurl:\n---\n本文')
+    assert.strictEqual(result.url, '/test')
+    assert.strictEqual(result.full_url, 'http://localhost:8000/test')
+    assert.strictEqual(result.__output, '/test.html')
+  })
+})
