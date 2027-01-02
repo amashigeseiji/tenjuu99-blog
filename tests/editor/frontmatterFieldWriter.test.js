@@ -143,3 +143,25 @@ describe('項目書き戻し器は、書き換えた値の並びを、もとの�
     assert.strictEqual(rewrite(source, 'images', ['x']), source)
   })
 })
+
+describe('項目書き戻し器は、数字の値を、数字のまま書き戻すことができる', () => {
+  /** 最初の項目の値の並びを書き換えた全文 */
+  const rewrite = (source, values) => {
+    const split = splitFrontmatterFields(source)
+    const field = split.segments.find(segment => segment.kind === 'field')
+    return composeArticle(split, { [field.index]: values }, split.body)
+  }
+  it('1行の配列に足した数字は、引用符なしで書く', () => {
+    assert.strictEqual(rewrite('---\nyears: [2020]\n---\n本文', [2020, 2021]), '---\nyears: [2020, 2021]\n---\n本文')
+  })
+  it('リストに足した数字は、引用符なしで書く', () => {
+    assert.strictEqual(rewrite('---\nyears:\n  - 2020\n---\n本文', [2020, 1.5]), '---\nyears:\n  - 2020\n  - 1.5\n---\n本文')
+  })
+  it('数字だけの文字は、数字に化けないよう、今までどおり引用符でくるむ', () => {
+    assert.strictEqual(rewrite('---\ntags:\n  - a\n---\n本文', ['a', '2020']), '---\ntags:\n  - a\n  - "2020"\n---\n本文')
+  })
+  it('並びが変わっていなければ、書いてあったとおりに残す', () => {
+    const source = '---\nyears: [ 2020,2021 ]\n---\n本文'
+    assert.strictEqual(rewrite(source, [2020, 2021]), source)
+  })
+})

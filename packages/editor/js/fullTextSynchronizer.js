@@ -4,7 +4,8 @@ import { composeArticle } from './frontmatterFieldWriter.js'
  * @vocab 全文同期器
  * @test tests/editor/fullTextSynchronizer.test.js
  * フォームモードのあいだ、項目の欄や本文への入力を記事の全文に反映する。
- * #値が複数ある項目 では、値の並びの書き換え（足す・外す・順番を入れ替える）を反映する。
+ * 欄は、種別（1行の欄・チェックボックス・値の並び）によらず、書き換わるたびにファイルに書く文字
+ * （ #値が複数ある項目 では値の並び）を知らせてくるので、それをそのまま反映する。
  * 保存・プレビュー・公開は全文だけを相手にするので、反映のたびに onSynced で知らせ、
  * 使い手がそれを保存とプレビュー更新の契機にする。
  * 全文のテキストエリアには入力のイベントを出さない（全文に配線された、本文の打鍵に応じる装置を動かさないため）。
@@ -32,20 +33,11 @@ export function createFullTextSynchronizer({ fullTextarea, bodyTextarea, onSynce
     start(split, entries) {
       const current = { split, edits: {} }
       session = current
-      for (const { index, input, list } of entries) {
-        if (list) {
-          list.onChange((values) => {
-            // 並べなおす前の並びの書き換えは、もう反映しない
-            if (session !== current) return
-            current.edits[index] = values
-            sync()
-          })
-          continue
-        }
-        input.addEventListener('input', () => {
-          // 並べなおす前の欄への入力は、もう反映しない
+      for (const { index, onChange } of entries) {
+        onChange((value) => {
+          // 並べなおす前の欄の書き換えは、もう反映しない
           if (session !== current) return
-          current.edits[index] = input.value
+          current.edits[index] = value
           sync()
         })
       }

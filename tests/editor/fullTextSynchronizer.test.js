@@ -15,7 +15,11 @@ const setup = () => {
   const synchronizer = createFullTextSynchronizer({ fullTextarea, bodyTextarea, onSynced: () => synced++ })
   const inputs = split.segments
     .filter(segment => segment.kind === 'field')
-    .map(field => ({ index: field.index, name: field.name, input: createFakeTextarea(field.value) }))
+    .map(field => {
+      const input = createFakeTextarea(field.value)
+      // 欄は、書き換わるたびに、ファイルに書く文字を知らせる
+      return { index: field.index, name: field.name, input, onChange: (listener) => input.addEventListener('input', () => listener(input.value)) }
+    })
   /** 欄（または本文）に打つ */
   const type = (el, value) => { el.value = value; el.dispatchEvent(new Event('input')) }
   return { fullTextarea, bodyTextarea, split, inputs, synchronizer, type, syncedCount: () => synced }
@@ -68,6 +72,20 @@ describe('全文同期器は、欄や本文への入力を記事の全文に反�
   })
 })
 
+describe('全文同期器は、欄の種別によらず、欄が知らせた文字を記事の全文に反映することができる', () => {
+  it('チェックボックスなど、打鍵でない書き換えも、知らせた文字で項目の行を差し替える', () => {
+    const text = '---\ntitle: 本\nstock: true\n---\n本文'
+    const fullTextarea = createFakeTextarea(text)
+    const split = splitFrontmatterFields(text)
+    const synchronizer = createFullTextSynchronizer({ fullTextarea, bodyTextarea: createFakeTextarea(split.body) })
+    const stock = split.segments.find(segment => segment.name === 'stock')
+    let tell = () => {}
+    synchronizer.start(split, [{ index: stock.index, name: 'stock', onChange: (listener) => { tell = listener } }])
+    tell('false')
+    assert.strictEqual(fullTextarea.value, '---\ntitle: 本\nstock: false\n---\n本文')
+  })
+})
+
 describe('全文同期器は、値の並びの書き換えを記事の全文に反映することができる', () => {
   const listArticle = '---\ntitle: 本\nimages: ["/image/a.webp", "/image/b.webp"]\n---\n本文'
   const setupList = () => {
@@ -78,7 +96,7 @@ describe('全文同期器は、値の並びの書き換えを記事の全文に�
     const synchronizer = createFullTextSynchronizer({ fullTextarea, bodyTextarea, onSynced: () => synced++ })
     const images = split.segments.find(segment => segment.name === 'images')
     const list = createValueListEditor({ values: readValueList(images).values, addInput: createFakeTextarea('') })
-    const entries = [{ index: images.index, name: 'images', list }]
+    const entries = [{ index: images.index, name: 'images', list, onChange: list.onChange }]
     return { fullTextarea, split, synchronizer, list, entries, syncedCount: () => synced }
   }
 

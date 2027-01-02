@@ -433,8 +433,11 @@ main:not(.sidebar-close) .editor {
 .frontmatter-form {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px;
+  /* 右は、すぐ隣のプレビューとの間に余裕をとる */
+  padding: 2px 16px 2px 8px;
+  /* プレビューの背景が白くても境目が分かるよう、テキストエリアと同じ影を右の端に落とす */
+  background: #eee;
+  box-shadow: inset -0.1em 0em 0.3em 0 rgba(0,0,0, 0.5);
   flex: 0 1 auto;
   min-height: 0;
   /* 項目が多くても、フォーム全体は編集領域の4割までにとどめ、本文の欄を下へ押しやらない（超えた分は中でスクロールする） */
@@ -450,6 +453,11 @@ main:not(.sidebar-close) .editor {
   grid-template-columns: 8em 1fr;
   align-items: start;
   gap: 2px 8px;
+  /* 項目どうしは、項目の中の値どうし（2px）より広く空け、線で区切る */
+  padding: 7px 0;
+}
+.frontmatter-field + .frontmatter-field {
+  border-top: 1px solid #d0d0d0;
 }
 .frontmatter-field-name {
   overflow: hidden;
@@ -461,6 +469,22 @@ main:not(.sidebar-close) .editor {
   padding: 2px 5px;
   border: 1px solid #999;
   border-radius: 3px;
+}
+.frontmatter-field-value[type="checkbox"] {
+  justify-self: start;
+  width: 16px;
+  height: 16px;
+  margin: 3px 0;
+}
+.frontmatter-field-value[type="number"],
+.frontmatter-field-value[type="date"] {
+  justify-self: start;
+  width: 12em;
+  max-width: 100%;
+}
+.frontmatter-field-add .frontmatter-field-value[type="number"],
+.frontmatter-field-add .frontmatter-field-value[type="date"] {
+  flex: 0 1 12em;
 }
 textarea.frontmatter-field-value {
   resize: vertical;
@@ -485,6 +509,13 @@ textarea.frontmatter-field-value {
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+}
+/* 値が複数ある項目は、値の並びと足す欄を囲み、一塊に見せる */
+.frontmatter-field-list-body {
+  padding: 4px 6px;
+  border: 1px solid #c4c4c4;
+  border-radius: 4px;
+  background: #fafafa;
 }
 .frontmatter-field-item,
 .frontmatter-field-add {
@@ -520,6 +551,9 @@ textarea.frontmatter-field-value {
   grid-column: 2;
   font-size: 0.8em;
   color: #666;
+}
+.frontmatter-field-problem {
+  color: #b03030;
 }
 .input-mode-toggle {
   display: inline-flex;

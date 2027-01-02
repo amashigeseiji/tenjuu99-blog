@@ -11,10 +11,12 @@ const fields = [
   { kind: 'field', index: 3, name: 'tags', value: '\n  - a\n  - b', multiline: true, lines: ['tags:', '  - a', '  - b'] },
 ]
 
-const plain = { type: 'string', multiple: false, default: '' }
-const image = { type: 'image', multiple: false, default: '' }
-const images = { type: 'image', multiple: true, default: '' }
-const strings = { type: 'string', multiple: true, default: '' }
+const plain = { type: 'string', multiple: false, default: '', problems: [] }
+const image = { type: 'image', multiple: false, default: '', problems: [] }
+const images = { type: 'image', multiple: true, default: '', problems: [] }
+const strings = { type: 'string', multiple: true, default: '', problems: [] }
+/** 型だけを指定した、値が1つの項目の定義 */
+const typed = (type) => ({ type, multiple: false, default: '', problems: [] })
 
 const setup = () => {
   const container = createFakeElement()
@@ -104,6 +106,180 @@ describe('フォーム描画器は、項目の型に合った欄を並べるこ�
     assert.strictEqual(value.tag, 'input')
     assert.strictEqual(value.dataset.fieldType, 'image')
     assert.strictEqual(findAll(container.children[1], 'frontmatter-field-thumb').length, 1)
+  })
+  it('数字の型の項目は、数字用の欄になる', () => {
+    const { container, render } = setup()
+    render(fieldsOf('published_year: 2020'), () => typed('number'))
+    const { value } = partsOf(container.children[0])
+    assert.strictEqual(value.type, 'number')
+    assert.strictEqual(value.value, '2020')
+  })
+  it('日付の型の項目は、日付用の欄になる', () => {
+    const { container, render } = setup()
+    render(fieldsOf('published: 2024-01-15'), () => typed('date'))
+    const { value } = partsOf(container.children[0])
+    assert.strictEqual(value.type, 'date')
+    assert.strictEqual(value.value, '2024-01-15')
+  })
+  it('真偽の型の項目は、チェックボックスになる（true ならチェックあり、false と空はチェックなし）', () => {
+    const { container, render } = setup()
+    render(fieldsOf('stock: true\nsold: false\nsigned:'), () => typed('boolean'))
+    const boxes = container.children.map(row => partsOf(row).value)
+    assert.deepStrictEqual(boxes.map(box => box.type), ['checkbox', 'checkbox', 'checkbox'])
+    assert.deepStrictEqual(boxes.map(box => box.checked), [true, false, false])
+  })
+  it('欄を書き換えると、ファイルに書く文字を使い手に知らせる', () => {
+    const { render } = setup()
+    const entries = render(fieldsOf('title: 旅\npublished_year: 2020\nstock: true'),
+      (name) => ({ title: plain, published_year: typed('number'), stock: typed('boolean') })[name])
+    const told = []
+    entries.forEach(entry => entry.onChange(value => told.push([entry.name, value])))
+    entries[0].input.value = '"旅 2"'
+    entries[0].input.dispatchEvent(new Event('input'))
+    entries[1].input.value = '2021'
+    entries[1].input.dispatchEvent(new Event('input'))
+    entries[2].input.checked = false
+    entries[2].input.dispatchEvent(new Event('change'))
+    assert.deepStrictEqual(told, [['title', '"旅 2"'], ['published_year', '2021'], ['stock', 'false']])
+  })
+  it('値の並びの書き換えも、同じ形で使い手に知らせる', () => {
+    const { render } = setup()
+    const [entry] = render(fieldsOf('tags: ["絵画", "版画"]'), () => strings)
+    const told = []
+    entry.onChange(value => told.push(value))
+    entry.list.remove(0)
+    assert.deepStrictEqual(told, [['版画']])
+  })
+  it('数字用の欄は、小数も正しい入力として受け付ける（小数が入っていても、画面の送信を止めない）', () => {
+    const { container, render } = setup()
+    render(fieldsOf('price: 1.5'), () => typed('number'))
+    assert.strictEqual(partsOf(container.children[0]).value.getAttribute('step'), 'any')
+  })
+  it('打ちかけで、欄がまだ値として読めていないあいだは、使い手に知らせない', () => {
+    const { render } = setup()
+    const [entry] = render(fieldsOf('published_year: 2020'), () => typed('number'))
+    const told = []
+    entry.onChange(value => told.push(value))
+    // 数字用の欄に「-」だけを打った状態（欄の値は空で、打ちかけの印が立つ）
+    Object.assign(entry.input, { value: '', validity: { badInput: true } })
+    entry.input.dispatchEvent(new Event('input'))
+    Object.assign(entry.input, { value: '-5', validity: { badInput: false } })
+    entry.input.dispatchEvent(new Event('input'))
+    assert.deepStrictEqual(told, ['-5'])
+  })
+  it('数字を並べる項目は、並んだ数字を1つずつ出し、足した値を数字として使い手に知らせる', () => {
+    const { container, render } = setup()
+    const [entry] = render(fieldsOf('years: [2020, 2021]'), () => ({ ...typed('number'), multiple: true }))
+    assert.deepStrictEqual(findAll(container, 'frontmatter-field-item-value').map(el => el.textContent), ['2020', '2021'])
+    const told = []
+    entry.onChange(value => told.push(value))
+    entry.addInput.value = '2022'
+    click(findAll(container, 'frontmatter-field-add-button')[0])
+    assert.deepStrictEqual(told, [[2020, 2021, 2022]])
+  })
+  it('足す欄の文字が、その型の値として読めないときは、足さない', () => {
+    const { container, render } = setup()
+    const [entry] = render(fieldsOf('days: ["2024-01-15"]'), () => ({ ...typed('date'), multiple: true }))
+    entry.addInput.value = '2024/03/18'
+    click(findAll(container, 'frontmatter-field-add-button')[0])
+    assert.deepStrictEqual(entry.list.values(), ['2024-01-15'])
+  })
+  it('並んでいる値が項目の型に合わないときは、値の並びとしては出さない', () => {
+    const { render } = setup()
+    // 数字の項目に文字が並んでいる／文字列の項目に数字が並んでいる
+    const [years] = render(fieldsOf('years: ["2020"]'), () => ({ ...typed('number'), multiple: true }))
+    const [tags] = render(fieldsOf('tags: [1, 2]'), () => strings)
+    assert.strictEqual(years.list, undefined)
+    assert.strictEqual(tags.list, undefined)
+    assert.strictEqual(tags.input.value, '[1, 2]')
+  })
+  it('値を並べる数字・日付の項目では、足す欄がその型の欄になる', () => {
+    const { render } = setup()
+    const [years] = render(fieldsOf('years: [2020]'), () => ({ ...typed('number'), multiple: true }))
+    const [days] = render(fieldsOf('days: ["2024-01-15"]'), () => ({ ...typed('date'), multiple: true }))
+    assert.strictEqual(years.addInput.type, 'number')
+    assert.strictEqual(days.addInput.type, 'date')
+  })
+  it('補完の働く型の欄には、働く補完対象を添えて返す（値の並びでは足す欄に添え、決めた候補を並びに足す）', () => {
+    const { render } = setup()
+    const [title, cover] = render(fields, (name) => name === 'cover' ? image : plain)
+    assert.strictEqual(title.completion, null)
+    assert.strictEqual(cover.completion.target, 'image')
+    assert.strictEqual(cover.completion.input, cover.input)
+    const [list] = render(fieldsOf('images: ["/image/a.webp"]'), () => images)
+    assert.strictEqual(list.completion.input, list.addInput)
+    list.addInput.value = '/image/b.webp'
+    list.completion.onPicked()
+    assert.deepStrictEqual(list.list.values(), ['/image/a.webp', '/image/b.webp'])
+  })
+})
+
+describe('フォーム描画器は、その型として読めない値を、型の指定が無い項目と同じ欄で出すことができる', () => {
+  const unreadable = 'published: 2024/03/18 00:00\npublished_year: 二千年\nstock: yes'
+  const definitionOf = (name) => ({ published: typed('date'), published_year: typed('number'), stock: typed('boolean') })[name]
+  it('日付・数字・真偽として読めない値は、書いてあるとおりの文字の入った1行の入力欄になる', () => {
+    const { container, render } = setup()
+    render(fieldsOf(unreadable), definitionOf)
+    const values = container.children.map(row => partsOf(row).value)
+    assert.deepStrictEqual(values.map(value => value.type), ['text', 'text', 'text'])
+    assert.deepStrictEqual(values.map(value => value.value), ['2024/03/18 00:00', '二千年', 'yes'])
+  })
+  it('その型として読めないので文字のまま出していることを、欄に添えて示す', () => {
+    const { container, render } = setup()
+    render(fieldsOf(unreadable), definitionOf)
+    const notes = container.children.map(row => findAll(row, 'frontmatter-field-note').map(note => note.textContent))
+    assert.deepStrictEqual(notes.map(list => list.length), [1, 1, 1])
+    assert.match(notes[0][0], /date/)
+  })
+  it('書き換えると、打った文字をそのまま使い手に知らせる', () => {
+    const { render } = setup()
+    const [entry] = render(fieldsOf(unreadable), definitionOf)
+    const told = []
+    entry.onChange(value => told.push(value))
+    entry.input.value = '2024/03/19 00:00'
+    entry.input.dispatchEvent(new Event('input'))
+    assert.deepStrictEqual(told, ['2024/03/19 00:00'])
+  })
+  it('注記を添えた欄の読み上げ用の名前は、項目の名前だけにする', () => {
+    const { container, render } = setup()
+    render(fieldsOf(unreadable), definitionOf)
+    assert.strictEqual(partsOf(container.children[0]).value.getAttribute('aria-label'), 'published')
+  })
+  it('注記を押しても、欄は反応しない（チェックが切り替わったりしない）', () => {
+    const { container, render } = setup()
+    render(fieldsOf('stock: true'), () => ({ ...typed('boolean'), problems: ['読めない書き方'] }))
+    const [note] = findAll(container, 'frontmatter-field-problem')
+    const event = new Event('click', { bubbles: true, cancelable: true })
+    note.dispatchEvent(event)
+    assert.strictEqual(event.defaultPrevented, true)
+  })
+  it('その型として読める値には、何も添えない', () => {
+    const { container, render } = setup()
+    render(fieldsOf('published: 2024-01-15'), () => typed('date'))
+    assert.strictEqual(findAll(container, 'frontmatter-field-note').length, 0)
+  })
+})
+
+describe('フォーム描画器は、定義の読めない書き方を、その項目の欄に添えて示すことができる', () => {
+  const broken = { ...plain, problems: ['知らない型 "datee" が書かれています'] }
+  it('値が1つの項目の欄に、読めない書き方を添える', () => {
+    const { container, render } = setup()
+    render(fields.slice(0, 2), (name) => name === 'cover' ? broken : plain)
+    assert.strictEqual(findAll(container.children[0], 'frontmatter-field-problem').length, 0)
+    assert.deepStrictEqual(findAll(container.children[1], 'frontmatter-field-problem').map(note => note.textContent),
+      ['設定: 知らない型 "datee" が書かれています'])
+  })
+  it('値が複数ある項目の欄、書き換えられない欄にも添える', () => {
+    const { container, render } = setup()
+    render(fieldsOf('tags: ["絵画"]'), () => ({ ...strings, problems: ['読めない書き方'] }))
+    assert.strictEqual(findAll(container, 'frontmatter-field-problem').length, 1)
+    render(fields.slice(2), () => broken)
+    assert.strictEqual(findAll(container, 'frontmatter-field-problem').length, 1)
+  })
+  it('読めない書き方がいくつもあれば、すべて添える', () => {
+    const { container, render } = setup()
+    render(fields.slice(0, 1), () => ({ ...plain, problems: ['ひとつめ', 'ふたつめ'] }))
+    assert.strictEqual(findAll(container, 'frontmatter-field-problem').length, 2)
   })
 })
 

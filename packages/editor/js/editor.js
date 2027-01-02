@@ -462,11 +462,10 @@ const bootstrap = async () => {
     },
     render: (fields) => {
       const entries = renderForm(fields, (name) => readFieldDefinition(inputFileName.value, name, templateResolver.templates))
-      // 補完は、項目の型と同じ名前の補完対象が働く。値が複数ある項目では足す欄で働き、
-      // 決めた候補は、そのまま並びの最後に足す
-      entries.forEach(({ input, list, addInput, definition }) => list
-        ? attachFieldCompletion(addInput, definition.type, { onPicked: () => list.commit() })
-        : attachFieldCompletion(input, definition.type))
+      // 補完は、項目の型が決める補完対象が働く（どの欄でどの補完対象が働くかは、フォーム描画器が欄に添えて返す）
+      entries.forEach(({ completion }) => {
+        if (completion) attachFieldCompletion(completion.input, completion.target, { onPicked: completion.onPicked })
+      })
       return entries
     },
     synchronizer: fullTextSynchronizer,

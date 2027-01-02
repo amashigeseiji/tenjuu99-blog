@@ -404,6 +404,98 @@ test.describe('US-01: フロントマターを項目ごとに型に合った欄�
     await expect(field(page, 'title')).toHaveJSProperty('tagName', 'INPUT')
     await expect(titleRow.locator('img')).toHaveCount(0)
   })
+
+  // blog.json の frontmatter_templates の、typed/ の置き場所に、
+  // published_year: 数字、stock: 真偽、published: 日付、rating: 知らない型（datee）が書いてある
+  const typedArticle = `${workDir}/typed/book.md`
+  const typedFile = path.join(pagesDir, 'typed', 'book.md')
+  /** 型のある項目の記事を指定の内容にして開き、フォームモードにする */
+  async function openTypedArticle(page: Page, content: string) {
+    fs.mkdirSync(path.dirname(typedFile), { recursive: true })
+    fs.writeFileSync(typedFile, content)
+    await gotoWithRetry(page, `/editor?md=${typedArticle}`)
+    await page.waitForSelector('#previewContent iframe')
+    await expect(fullTextarea(page)).toHaveValue(content)
+    await switchToForm(page)
+  }
+
+  test('数字・真偽・日付の型の項目は、数字用の欄・チェックボックス・日付用の欄になる', async ({ page }) => {
+    // Given: 数字・真偽・日付の型が書かれた置き場所の記事を開き、フォームモードにしている
+    await openTypedArticle(page, '---\ntitle: 型のある本\npublished_year: 2020\nstock: true\npublished: 2024-01-15\n---\n本文\n')
+
+    // Then: 数字の型の項目は数字用の欄、真偽の型の項目はチェックボックス、日付の型の項目は日付用の欄になっている
+    await expect(field(page, 'published_year')).toHaveAttribute('type', 'number')
+    await expect(field(page, 'published_year')).toHaveValue('2020')
+    await expect(field(page, 'stock')).toHaveAttribute('type', 'checkbox')
+    await expect(field(page, 'stock')).toBeChecked()
+    await expect(field(page, 'published')).toHaveAttribute('type', 'date')
+    await expect(field(page, 'published')).toHaveValue('2024-01-15')
+
+    // When: チェックを外し、数字と日付を書き換える
+    await field(page, 'stock').uncheck()
+    await field(page, 'published_year').fill('2021')
+    await field(page, 'published').fill('2024-02-01')
+
+    // Then: 書き換えた項目の行だけが変わっている
+    await modeButton(page, 'テキストエリア').click()
+    await expect(fullTextarea(page)).toHaveValue('---\ntitle: 型のある本\npublished_year: 2021\nstock: false\npublished: 2024-02-01\n---\n本文\n')
+  })
+
+  test('数字の欄に小数が入っていても、画面の送信（公開）を止めない', async ({ page }) => {
+    // Given: 数字の型の項目に、小数が書いてある記事を開き、フォームモードにしている
+    await openTypedArticle(page, '---\ntitle: 型のある本\npublished_year: 1.5\n---\n本文\n')
+
+    // Then: 数字用の欄は小数を正しい入力として受け付け、画面全体も送信できる状態にある
+    await expect(field(page, 'published_year')).toHaveValue('1.5')
+    expect(await page.locator('#editor').evaluate((el: HTMLFormElement) => el.checkValidity())).toBe(true)
+  })
+
+  test('数字を並べる項目に足した値は、数字のまま書かれる', async ({ page }) => {
+    // Given: 数字を並べる項目（years）に、数字が1つ書いてある記事を開き、フォームモードにしている
+    await openTypedArticle(page, '---\ntitle: 型のある本\nyears: [2020]\n---\n本文\n')
+    await expect(listItems(page, 'years')).toHaveText([/2020/])
+
+    // When: 足す欄（数字用の欄）に数字を打って、足す
+    const add = listField(page, 'years').getByRole('spinbutton')
+    await add.fill('2021')
+    await add.press('Enter')
+
+    // Then: 並びに足され、ファイルには数字のまま（引用符なしで）書かれる
+    await expect(listItems(page, 'years')).toHaveCount(2)
+    await modeButton(page, 'テキストエリア').click()
+    await expect(fullTextarea(page)).toHaveValue('---\ntitle: 型のある本\nyears: [2020, 2021]\n---\n本文\n')
+  })
+
+  test('その型として読めない値は、型の指定が無い項目と同じ欄で、書いてあるとおりに出る', async ({ page }) => {
+    // Given: 日付の型の項目に、年-月-日でない書き方の日付が書いてある
+    const content = '---\ntitle: 型のある本\npublished: 2024/03/18 00:00\nstock: yes\n---\n本文\n'
+    await openTypedArticle(page, content)
+
+    // Then: ふつうの1行の欄に、書いてあるとおりの文字が入っていて、文字のまま出している旨が添えてある
+    await expect(field(page, 'published')).toHaveAttribute('type', 'text')
+    await expect(field(page, 'published')).toHaveValue('2024/03/18 00:00')
+    await expect(rowOf(page, 'published')).toContainText('date の型として読めない')
+    await expect(field(page, 'stock')).toHaveAttribute('type', 'text')
+    await expect(field(page, 'stock')).toHaveValue('yes')
+
+    // And: 触らなければ、ファイル上の書き方は変わらない
+    await field(page, 'title').fill('型のある本 2')
+    await modeButton(page, 'テキストエリア').click()
+    await expect(fullTextarea(page)).toHaveValue(content.replace('型のある本', '型のある本 2'))
+  })
+
+  test('知らない型を書くと、その項目の欄の下に知らせが出る', async ({ page }) => {
+    // Given: 設定に、用意されていない型（datee）が書かれた項目がある
+    await openTypedArticle(page, '---\ntitle: 型のある本\nrating: 5\n---\n本文\n')
+
+    // Then: その項目の欄の下に、知らない型であることと、使える型が出ている
+    await expect(rowOf(page, 'rating')).toContainText('知らない型 "datee"')
+    await expect(rowOf(page, 'rating')).toContainText('使える型: string, image, number, boolean, date')
+    // And: 欄は、文字列として出ている
+    await expect(field(page, 'rating')).toHaveValue('5')
+    // And: 読める書き方の項目には、何も出ない
+    await expect(rowOf(page, 'title')).not.toContainText('設定:')
+  })
 })
 
 test.describe('US-04: 値が複数ある項目に、値を1つずつ足し、外し、順番を入れ替える', () => {

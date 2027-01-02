@@ -121,12 +121,31 @@ describe('項目分解器は、1行の配列でもリストでも、項目の値
   it('複数行にわたる配列も、値の並びとして読む', () => {
     assert.deepStrictEqual(listOf('images: [\n  "/image/a.webp",\n  "/image/b.webp"\n]').values, ['/image/a.webp', '/image/b.webp'])
   })
-  it('並びとして読めない値（1つの文字列、オブジェクト、文字列でない値の並び）は、読めないと答える', () => {
+  it('並びとして読めない値（1つの文字列、オブジェクト、文字でも数字でもない値の並び）は、読めないと答える', () => {
     assert.strictEqual(listOf('images: /image/a.webp'), null)
     assert.strictEqual(listOf('images: {"a": 1}'), null)
-    assert.strictEqual(listOf('images: [1, 2]'), null)
     assert.strictEqual(listOf('images: [["a"]]'), null)
-    assert.strictEqual(listOf('images:\n  - 1\n  - 2'), null)
+    assert.strictEqual(listOf('images: [true, false]'), null)
+    assert.strictEqual(listOf('images:\n  - true\n  - null'), null)
+  })
+})
+
+describe('項目分解器は、数字の並びも、値の並びとして読むことができる', () => {
+  const listOf = (frontmatter) => {
+    const { segments } = splitFrontmatterFields(`---\n${frontmatter}\n---\n本文`)
+    return readValueList(segments.find(segment => segment.kind === 'field'))
+  }
+  it('1行の配列に並んだ数字を、数字のまま読む', () => {
+    assert.deepStrictEqual(listOf('years: [2020, 2021.5]'), { style: 'inline', values: [2020, 2021.5] })
+  })
+  it('リストに並んだ数字を、数字のまま読む（引用符つきの数字は、文字として読む）', () => {
+    assert.deepStrictEqual(listOf('years:\n  - 2020\n  - "2021"').values, [2020, '2021'])
+  })
+  it('読んだ値の並びが、サイトを作る側が読み取る値と一致する', () => {
+    for (const sample of ['years: [2020, 2021.5]', 'years:\n  - 2020\n  - "2021"\n  - -3']) {
+      const content = `---\n${sample}\n---\n`
+      assert.deepStrictEqual(listOf(sample).values, parseFrontmatter(content).years, sample)
+    }
   })
 })
 

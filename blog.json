@@ -33,6 +33,29 @@
       }
     },
     {
+      "path_prefix": "acceptance-frontmatter-form/typed/",
+      "fields": {
+        "title": "",
+        "published_year": {
+          "type": "number"
+        },
+        "stock": {
+          "type": "boolean",
+          "default": true
+        },
+        "published": {
+          "type": "date"
+        },
+        "rating": {
+          "type": "datee"
+        },
+        "years": {
+          "type": "number",
+          "multiple": true
+        }
+      }
+    },
+    {
       "path_prefix": "acceptance-frontmatter-form/legacy/",
       "fields": {
         "title": "",

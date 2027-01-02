@@ -2,6 +2,9 @@ import { readValueList, readScalar } from './frontmatterFieldSplitter.js'
 import { createValueListEditor } from './valueListEditor.js'
 import { isComposingKeydown } from './bodyTextInput.js'
 import { isImagePath } from './imagePathDetector.js'
+import {
+  controlOf, canRead, toFieldValue, toFileText, completionTargetOf, showsImage, isListValue, toListValue,
+} from './fieldTypeRegistry.js'
 
 /**
  * @typedef {import('./frontmatterFieldSplitter.js').FrontmatterField} FrontmatterField
@@ -9,14 +12,26 @@ import { isImagePath } from './imagePathDetector.js'
  */
 
 /**
+ * 欄で働く補完。input が補完の働く欄、target が働く #補完対象 の名前。
+ * onPicked は、決めた候補が欄に入ったあとに呼ぶもの（値の並びの足す欄が、入った値を並びに足す）。
+ * @typedef {{ input: HTMLInputElement, target: string, onPicked?: () => void }} FieldCompletion
+ */
+
+/**
  * 書き換えられる欄ひとつ。index が項目の位置（書き換えの宛先）、definition がその項目の #項目の定義 。
- * 値が1つの項目では input が値の欄。 #値が複数ある項目 では list が値の並び、addInput が足す欄。
- * @typedef {{ index: number, name: string, definition: FieldDefinition, input: HTMLInputElement }
- *         | { index: number, name: string, definition: FieldDefinition,
- *             list: ReturnType<typeof createValueListEditor>, addInput: HTMLInputElement }} FieldEntry
+ * 欄の種別（1行の欄・チェックボックス・値の並び）によらず、onChange で、書き換わるたびにファイルに書く文字
+ * （ #値が複数ある項目 では値の並び）を知らせる。completion は、その欄で働く補完（働かなければ null）。
+ * 値が1つの項目では input が値の欄。 #値が複数ある項目 では list が値の並び（画面に出している文字の並び）、addInput が足す欄。
+ * @typedef {{ index: number, name: string, definition: FieldDefinition,
+ *             onChange: (listener: (value: string|(string|number)[]) => void) => void,
+ *             completion: FieldCompletion|null,
+ *             input?: HTMLInputElement,
+ *             list?: ReturnType<typeof createValueListEditor>, addInput?: HTMLInputElement }} FieldEntry
  */
 
 const MULTILINE_NOTE = '複数行の値は、テキストエリアモードで書き換えられます'
+/** 書いてある値が、項目の型として読めないときに添える注記 */
+const unreadableNote = (type) => `この値は ${type} の型として読めないので、文字のまま出しています`
 
 /**
  * 欄に書いてある文字から、添えて見せる画像の宛先を読む（引用符つきで書かれていれば外す）。
@@ -33,9 +48,12 @@ const imageSrcOf = (raw) => {
  * @vocab フォーム描画器
  * @test tests/editor/frontmatterFormRenderer.test.js
  * 項目の並びを、ひとつずつ名前と値の欄として並べ、 #フロントマターフォーム を形にする。
- * 欄の形は、項目ごとの #項目の定義 で決まる。
+ * 欄の形は、項目ごとの #項目の定義 で決まる。型ごとの決まり（欄の形、読み書き、働く補完対象）は #項目の型レジストリ に尋ねる。
  * - 型の指定が無い項目は、書いてあるとおりの文字の入った1行の入力欄。複数行にわたる値は、見えるが書き換えられない形で出す
+ * - 数字・日付の型は、それぞれ用の欄。真偽の型は、チェックボックス
+ * - 書いてある値がその型として読めないときは、型の指定が無い項目と同じ欄で、書いてあるとおりに出し、その旨を添える
  * - 画像の型（ #項目の型 ）の値には、その画像の見た目を添える
+ * - 定義の読めない書き方（知らない型など）は、その項目の欄に添えて示す
  * - #値が複数ある項目 は、値1つずつの行（外す・前へ・後ろへ）の並びと、足す欄として出す。
  *   並びの書き換えは #値の並び編集器 に任せ、書き換わるたびに並びを出しなおす。
  *   出しなおしたあとも、動かした値のボタン（外したあとは足す欄）にフォーカスを置き、キーボードで続けて操作できるようにする。
@@ -48,12 +66,12 @@ const imageSrcOf = (raw) => {
  *   項目を並べなおし、書き換えられる欄を返す
  */
 export function createFrontmatterFormRenderer({ container, doc = document }) {
-  /** @type {WeakMap<object, ReturnType<typeof createValueListEditor>>} 足す欄と、その値の並び */
-  const listOfAddInput = new WeakMap()
+  /** @type {WeakMap<object, () => void>} 足す欄と、その欄の値を並びに足す操作 */
+  const commitOfAddInput = new WeakMap()
 
   container.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.target?.dataset?.fieldName === undefined || e.target.readOnly) return
-    if (!e.defaultPrevented && !isComposingKeydown(e)) listOfAddInput.get(e.target)?.commit()
+    if (!e.defaultPrevented && !isComposingKeydown(e)) commitOfAddInput.get(e.target)?.()
     e.preventDefault()
   })
 
@@ -84,43 +102,93 @@ export function createFrontmatterFormRenderer({ container, doc = document }) {
     return { thumb, show }
   }
 
-  /** 値の欄（1行の入力欄）を作る */
-  const createInput = (field, definition, value) => {
+  /**
+   * 値の欄を作る。
+   * @param {FrontmatterField} field
+   * @param {string} type 項目の型の名前
+   * @param {import('./fieldTypeRegistry.js').FieldControl} control 欄の形
+   * @param {string|boolean} value 欄の値（チェックボックスでは、チェックの有無）
+   */
+  const createInput = (field, type, control, value) => {
     const input = create('input', 'frontmatter-field-value')
-    input.type = 'text'
+    input.type = control
+    // 数字用の欄は、指定が無いと整数しか正しい入力と見なさず、小数が入っていると画面の送信（公開）を止めてしまう
+    if (control === 'number') input.setAttribute('step', 'any')
     input.autocomplete = 'off'
-    input.value = value
+    if (control === 'checkbox') input.checked = value === true
+    else input.value = value
     input.dataset.fieldName = field.name
-    input.dataset.fieldType = definition.type
+    input.dataset.fieldType = type
     return input
   }
 
-  /** 項目の名前を添えた、値が1つの欄の行を作る */
+  /**
+   * 欄に添える注記を作る。
+   * 注記は欄の行（欄の名札）の中に入るので、注記を押しても欄が反応しない（チェックが切り替わらない）ようにする。
+   */
+  const createNote = (text, className = 'frontmatter-field-note') => {
+    const note = create('span', className)
+    note.textContent = text
+    note.addEventListener('click', (e) => e.preventDefault())
+    return note
+  }
+
+  /** 定義の読めない書き方を、欄に添える注記にする */
+  const createProblemNotes = (definition) =>
+    definition.problems.map(problem => createNote(`設定: ${problem}`, 'frontmatter-field-note frontmatter-field-problem'))
+
+  /**
+   * 項目の名前を添えた、値が1つの欄の行を作る。
+   * 行には注記も入るので、欄の読み上げ用の名前は、項目の名前だけにしておく（注記の文字を名前に混ぜない）。
+   */
   const createRow = (field, valueEl, ...extras) => {
     const row = create('label', 'frontmatter-field')
+    if (extras.length > 0) valueEl.setAttribute('aria-label', field.name)
     row.append(createName(field), valueEl, ...extras)
     return row
   }
 
   /** 複数行にわたる値を、見えるが書き換えられない形で出す */
-  const createReadOnlyRow = (field) => {
+  const createReadOnlyRow = (field, definition) => {
     const view = create('textarea', 'frontmatter-field-value')
     view.readOnly = true
     view.rows = field.lines.length
     view.value = field.value.replace(/^\n/, '')
     view.dataset.fieldName = field.name
-    const note = create('span', 'frontmatter-field-note')
-    note.textContent = MULTILINE_NOTE
-    return createRow(field, view, note)
+    return createRow(field, view, createNote(MULTILINE_NOTE), ...createProblemNotes(definition))
   }
 
-  /** 値が1つの項目の欄を作る。画像の型なら、画像の見た目を添える */
+  /**
+   * 値が1つの項目の欄を作る。欄の形は型で決まる。画像の型なら、画像の見た目を添える。
+   * 書いてある値がその型として読めないときは、型の指定が無い項目と同じ欄で出し、その旨を添える。
+   * @returns {{ row: HTMLElement, input: HTMLInputElement,
+   *             onChange: (listener: (value: string) => void) => void, completion: FieldCompletion|null }}
+   */
   const createSingleRow = (field, definition) => {
-    const input = createInput(field, definition, field.value)
-    if (definition.type !== 'image') return { row: createRow(field, input), input }
-    const { thumb, show } = createThumb(imageSrcOf(field.value))
-    input.addEventListener('input', () => show(imageSrcOf(input.value)))
-    return { row: createRow(field, input, thumb), input }
+    // その型として読めない値は、型の指定が無い項目（文字列）として扱う
+    const readable = canRead(definition.type, field.value)
+    const type = readable ? definition.type : 'string'
+    const control = controlOf(type)
+    const input = createInput(field, type, control, toFieldValue(type, field.value))
+    const extras = readable ? [] : [createNote(unreadableNote(definition.type))]
+    if (showsImage(type)) {
+      const { thumb, show } = createThumb(imageSrcOf(field.value))
+      input.addEventListener('input', () => show(imageSrcOf(input.value)))
+      extras.push(thumb)
+    }
+    const target = completionTargetOf(type)
+    return {
+      row: createRow(field, input, ...extras, ...createProblemNotes(definition)),
+      input,
+      // チェックボックスは、打鍵ではなくチェックの切り替えで書き換わる
+      onChange: control === 'checkbox'
+        ? (listener) => input.addEventListener('change', () => listener(toFileText(type, input.checked)))
+        // 打ちかけで、欄がまだ値として読めていないあいだ（数字用の欄の「-」だけ、など）は知らせない
+        : (listener) => input.addEventListener('input', () => {
+          if (!input.validity?.badInput) listener(toFileText(type, input.value))
+        }),
+      completion: target ? { input, target } : null,
+    }
   }
 
   /**
@@ -147,7 +215,7 @@ export function createFrontmatterFormRenderer({ container, doc = document }) {
   const createItem = (actions, definition, value, index, count) => {
     const item = create('div', 'frontmatter-field-item')
     item.setAttribute('role', 'listitem')
-    if (definition.type === 'image') item.append(createThumb(imageSrcOf(value)).thumb)
+    if (showsImage(definition.type)) item.append(createThumb(imageSrcOf(value)).thumb)
     const text = create('span', 'frontmatter-field-item-value')
     text.textContent = value
     const forward = createButton('frontmatter-field-item-forward', '前へ', () => actions.move(index, -1))
@@ -158,19 +226,29 @@ export function createFrontmatterFormRenderer({ container, doc = document }) {
     return { item, forward, backward }
   }
 
-  /** 値が複数ある項目の欄（値の並びと足す欄）を作る */
-  const createListRow = (field, definition, values) => {
+  /**
+   * 値が複数ある項目の欄（値の並びと足す欄）を作る。
+   * 画面では値を文字として並べ、使い手には、型に合った値（数字の型なら数字）の並びとして知らせる。
+   * @param {FrontmatterField} field
+   * @param {FieldDefinition} definition
+   * @param {(string|number)[]} fileValues ファイルから読んだ値の並び
+   */
+  const createListRow = (field, definition, fileValues) => {
+    const { type } = definition
+    const values = fileValues.map(String)
     const row = create('div', 'frontmatter-field frontmatter-field-list')
     row.setAttribute('role', 'group')
     row.setAttribute('aria-label', field.name)
     const items = create('div', 'frontmatter-field-items')
     items.setAttribute('role', 'list')
-    const addInput = createInput(field, definition, '')
+    const addInput = createInput(field, type, controlOf(type), '')
     addInput.setAttribute('aria-label', `${field.name} に足す値`)
     const list = createValueListEditor({ values, addInput })
-    listOfAddInput.set(addInput, list)
+    // 足す欄の値を並びに足す。その型の値として読めない文字は、足さずに欄に残す
+    const commit = () => { if (canRead(type, addInput.value)) list.commit() }
+    commitOfAddInput.set(addInput, commit)
     const addRow = create('div', 'frontmatter-field-add')
-    addRow.append(addInput, createButton('frontmatter-field-add-button', '+', () => list.commit(), '足す'))
+    addRow.append(addInput, createButton('frontmatter-field-add-button', '+', commit, '足す'))
     // 並びを出しなおすと押したボタンごと作りなおされるので、操作のあとのフォーカスの行き先を覚えておく。
     // 動かした値には、同じ向きのボタン（端に着いて押せなくなったら、逆向きのボタン）。外したあとは足す欄
     /** @type {{ index: number, delta: -1|1 }|'add'|null} */
@@ -200,9 +278,13 @@ export function createFrontmatterFormRenderer({ container, doc = document }) {
     list.onChange(renderItems)
     renderItems(values)
     const column = create('div', 'frontmatter-field-list-body')
-    column.append(items, addRow)
+    column.append(items, addRow, ...createProblemNotes(definition))
     row.append(createName(field), column)
-    return { row, list, addInput }
+    const target = completionTargetOf(type)
+    // 足す欄で決めた候補は、そのまま並びの最後に足す
+    const completion = target ? { input: addInput, target, onPicked: commit } : null
+    const onChange = (listener) => list.onChange(current => listener(current.map(text => toListValue(type, text))))
+    return { row, list, addInput, completion, onChange }
   }
 
   return (fields, definitionOf) => {
@@ -212,14 +294,15 @@ export function createFrontmatterFormRenderer({ container, doc = document }) {
       const definition = definitionOf(field.name)
       const base = { index: field.index, name: field.name, definition }
       const valueList = definition.multiple ? readValueList(field) : null
-      if (valueList) {
-        const { row, list, addInput } = createListRow(field, definition, valueList.values)
-        entries.push({ ...base, list, addInput })
+      // 並んでいる値が項目の型に合わない（文字列の項目に数字が並んでいる、など）ときは、並びとして読めない値として扱う
+      if (valueList && valueList.values.every(value => isListValue(definition.type, value))) {
+        const { row, list, addInput, completion, onChange } = createListRow(field, definition, valueList.values)
+        entries.push({ ...base, list, addInput, onChange, completion })
         return row
       }
-      if (field.multiline) return createReadOnlyRow(field)
-      const { row, input } = createSingleRow(field, definition)
-      entries.push({ ...base, input })
+      if (field.multiline) return createReadOnlyRow(field, definition)
+      const { row, input, onChange, completion } = createSingleRow(field, definition)
+      entries.push({ ...base, input, onChange, completion })
       return row
     })
     container.replaceChildren(...rows)
