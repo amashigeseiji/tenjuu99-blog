@@ -584,3 +584,101 @@ describe('開始行ですでに閉じている <!-- --> コメントは、フロ
     assert.strictEqual(result.title, 'a --> b')
   })
 })
+
+describe('url は、フロントマターの書き方によらず文字列に揃う', () => {
+  it('url に数値を書いても例外にならず、文字列として扱われる', () => {
+    const result = makePageData('test.md', '---\nurl: 123\n---\n本文')
+    assert.strictEqual(typeof result.url, 'string')
+    assert.ok(result.url.endsWith('123'))
+    assert.ok(result.__output.endsWith('123.html'))
+  })
+  it('url に null を書くとデフォルトの url になる', () => {
+    const result = makePageData('test.md', '---\nurl: null\n---\n本文')
+    assert.strictEqual(result.url, '/test')
+    assert.strictEqual(result.__output, '/test.html')
+  })
+  it('url に配列・オブジェクトを書いても例外にならず、デフォルトの url になる', () => {
+    assert.strictEqual(makePageData('test.md', '---\nurl: ["a"]\n---\n本文').url, '/test')
+    assert.strictEqual(makePageData('test.md', '---\nurl: {"a": 1}\n---\n本文').url, '/test')
+  })
+  it('url 以外のフィールドは、書いたとおりの型のまま残る', () => {
+    const result = makePageData('test.md', '---\ntitle: 2024\ntemplate: false\npreview: "false"\n---\n本文')
+    assert.strictEqual(result.title, 2024)
+    assert.strictEqual(result.template, false)
+    assert.strictEqual(result.preview, 'false')
+  })
+  it('フロントマターがない記事の結果は変わらない', () => {
+    const result = makePageData('test.md', '本文')
+    assert.strictEqual(result.title, 'test')
+    assert.strictEqual(result.url, '/test')
+    assert.strictEqual(result.preview, false)
+    assert.strictEqual(result.__output, '/test.html')
+    assert.strictEqual(result.full_url, 'http://localhost:8000/test')
+  })
+})
+
+describe('url を先頭スラッシュなしで書いても、url・full_url・__output が壊れない', () => {
+  it('先頭スラッシュのない url には先頭に / が補われる', () => {
+    const result = makePageData('test.md', '---\nurl: foo\n---\n本文')
+    assert.strictEqual(result.url, '/foo')
+    assert.strictEqual(result.full_url, 'http://localhost:8000/foo')
+    assert.strictEqual(result.__output, '/foo.html')
+  })
+  it('先頭スラッシュのない url が末尾スラッシュつきなら index.html に出力される', () => {
+    const result = makePageData('test.md', '---\nurl: book/\n---\n本文')
+    assert.strictEqual(result.url, '/book/')
+    assert.strictEqual(result.__output, '/book/index.html')
+  })
+  it('数値で書いた url にも先頭に / が補われる', () => {
+    const result = makePageData('test.md', '---\nurl: 123\n---\n本文')
+    assert.strictEqual(result.url, '/123')
+    assert.strictEqual(result.__output, '/123.html')
+  })
+  it('プレビューでは、/ を補った url の前に /preview が付く', () => {
+    const result = makePageData('test.md', '---\nurl: foo\npreview: true\n---\n本文')
+    assert.strictEqual(result.url, '/preview/foo')
+    assert.strictEqual(result.__output, '/preview/foo.html')
+  })
+  it('先頭スラッシュのある url は変わらない', () => {
+    const result = makePageData('test.md', '---\nurl: /foo/bar\n---\n本文')
+    assert.strictEqual(result.url, '/foo/bar')
+  })
+  it('空文字の url は例外にならず、デフォルトの url になる', () => {
+    const result = makePageData('test.md', '---\nurl:\n---\n本文')
+    assert.strictEqual(result.url, '/test')
+    assert.strictEqual(result.full_url, 'http://localhost:8000/test')
+    assert.strictEqual(result.__output, '/test.html')
+  })
+})
+
+describe('パスにドットがあっても、name と __filetype は最後のドットで切り分けられる', () => {
+  it('ディレクトリ名にドットがあっても、name はパス全体（拡張子なし）になる', () => {
+    const result = makePageData('v1.2/notes.md', '本文')
+    assert.strictEqual(result.name, 'v1.2/notes')
+    assert.strictEqual(result.__filetype, 'md')
+    assert.strictEqual(result.url, '/v1.2/notes')
+    assert.strictEqual(result.__output, '/v1.2/notes.html')
+  })
+  it('ファイル名に複数のドットがあっても、最後のドットより後ろだけが拡張子になる', () => {
+    const result = makePageData('foo.bar.md', '---\ntitle: テスト\n---\n本文')
+    assert.strictEqual(result.name, 'foo.bar')
+    assert.strictEqual(result.__filetype, 'md')
+    assert.strictEqual(result.url, '/foo.bar')
+    assert.strictEqual(result.__output, '/foo.bar.html')
+  })
+  it('ドットが1つだけのファイル名の結果は変わらない', () => {
+    const result = makePageData('post/1.md', '本文')
+    assert.strictEqual(result.name, 'post/1')
+    assert.strictEqual(result.__filetype, 'md')
+  })
+  it('ドットのないファイル名では、name はファイル名そのまま、__filetype は undefined のまま', () => {
+    const result = makePageData('readme', '本文')
+    assert.strictEqual(result.name, 'readme')
+    assert.strictEqual(result.__filetype, undefined)
+  })
+  it('ディレクトリ名にだけドットがあるときは、ドットのないファイル名として扱う', () => {
+    const result = makePageData('v1.2/readme', '本文')
+    assert.strictEqual(result.name, 'v1.2/readme')
+    assert.strictEqual(result.__filetype, undefined)
+  })
+})
