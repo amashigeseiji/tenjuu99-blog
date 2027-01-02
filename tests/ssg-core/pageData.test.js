@@ -505,3 +505,59 @@ describe('フロントマターの終了区切りは行頭にあるものだけ�
     assert.strictEqual(result.markdown, '\r\nbody')
   })
 })
+
+describe('ファイル先頭の BOM や空行を読み飛ばしてフロントマターを認識する', () => {
+  it('先頭に BOM があってもフロントマターを認識し、本文に BOM を残さない', () => {
+    const result = makePageData('test.md', '\uFEFF---\ntitle: BOMつき\n---\nbody')
+
+    assert.strictEqual(result.title, 'BOMつき')
+    assert.strictEqual(result.markdown, '\nbody')
+    assert.strictEqual(result.markdown_not_parsed, '\nbody')
+  })
+
+  it('先頭に空行があってもフロントマターを認識し、本文に先頭の空行を残さない', () => {
+    const result = makePageData('test.md', '\n\n---\ntitle: 空行つき\n---\nbody')
+
+    assert.strictEqual(result.title, '空行つき')
+    assert.strictEqual(result.markdown, '\nbody')
+  })
+
+  it('先頭に空白だけの行があってもフロントマターを認識する', () => {
+    const result = makePageData('test.md', '  \n\t\n<!--\ntitle: 空白行つき\n-->\nbody')
+
+    assert.strictEqual(result.title, '空白行つき')
+    assert.strictEqual(result.markdown, '\nbody')
+  })
+
+  it('BOM と CRLF の空行が続いていてもフロントマターを認識する', () => {
+    const result = makePageData('test.md', '\uFEFF\r\n\r\n---\r\ntitle: CRLF\r\n---\r\nbody')
+
+    assert.strictEqual(result.title, 'CRLF')
+    assert.strictEqual(result.markdown, '\r\nbody')
+  })
+
+  it('parseFrontmatter も先頭の BOM と空行を読み飛ばす', () => {
+    const values = parseFrontmatter('\uFEFF\n---\ntitle: テスト記事\n---\n# 本文')
+
+    assert.deepStrictEqual(values, { title: 'テスト記事' })
+  })
+
+  it('開始区切りの前に空白がある行はフロントマターの開始として扱わない', () => {
+    const markdown = '\n  ---\ntitle: A\n---\nbody'
+
+    const result = makePageData('test.md', markdown)
+
+    assert.strictEqual(result.title, 'test')
+    assert.strictEqual(result.markdown, markdown)
+  })
+
+  it('フロントマターがない記事の本文は BOM や先頭の空行を含めて変えない', () => {
+    const markdown = '\uFEFF\n\n# 見出し\n本文'
+
+    const result = makePageData('test.md', markdown)
+
+    assert.strictEqual(result.title, 'test')
+    assert.strictEqual(result.markdown, markdown)
+    assert.strictEqual(result.markdown_not_parsed, markdown)
+  })
+})
