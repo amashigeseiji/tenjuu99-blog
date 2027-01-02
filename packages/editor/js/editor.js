@@ -25,15 +25,22 @@ import { initInlineFileNameEdit } from './inlineFileNameEditUI.js'
 import { initTemplateSetAvailabilityNotice } from './templateSetAvailabilityNotice.js'
 import { initLinkNotice } from './linkNotice.js'
 import { initNotationResponder } from './notationResponder.js'
-import { createCompletionController } from './completionController.js'
-import { createCompletionWindow } from './completionWindow.js'
+import { createCompletionController, createFieldCompletion } from './completionController.js'
+import { createCompletionWindow, measureFieldPosition } from './completionWindow.js'
 import { createImageCompletionTarget } from './imageCompletionTarget.js'
 import { createArticleCompletionTarget } from './articleCompletionTarget.js'
+import { createInputModeSwitcher } from './inputModeSwitcher.js'
+import { createInputModeMemory } from './inputModeMemory.js'
+import { createFrontmatterFormRenderer } from './frontmatterFormRenderer.js'
+import { createFullTextSynchronizer } from './fullTextSynchronizer.js'
+import { resolveFieldKind } from './fieldKindResolver.js'
 
 const bootstrap = async () => {
   // ── DOM 要素の取得 ──────────────────────────────────────────────
   const form = document.querySelector('#editor')
   const textarea = form.querySelector('#editorTextArea')
+  const bodyTextarea = form.querySelector('#bodyTextArea')
+  const inputModeNotice = document.querySelector('#inputModeNotice')
   const inputFileName = form.querySelector('#inputFileName')
   const currentFileName = document.querySelector('#currentFileName')
   const previewEl = document.querySelector('#previewContent')
@@ -58,6 +65,8 @@ const bootstrap = async () => {
   })
   const renderPreview = createPreviewRenderer(previewEl)
   const setFeedback = (message) => { if (feedbackEl) feedbackEl.textContent = message }
+  /** 入力モード切り替え器。配線が済むまでは、出しなおすものが無い */
+  let inputMode = { refresh: () => {} }
   /** いまの内容をすぐ保存する。自動保存の配線が済むまでは、保存するものが無い */
   let saveNow = async () => true
   // テンプレートの置き場に届かなかったときだけ、その旨と理由を示す（待たない: 書き始める妨げにしない）
@@ -79,6 +88,16 @@ const bootstrap = async () => {
   const setCurrentFile = (filename) => {
     inputFileName.value = filename
     currentFileName.textContent = filename
+  }
+  /**
+   * 開いている記事を入れ替える（全文・ファイル名）。全文を入れ替えたら、いまの入力モードの画面も
+   * 必ず出しなおす。出しなおさないと、フォームモードの欄と本文の欄が前の記事のまま残り、
+   * 次の入力で前の記事の内容が新しい記事に書き込まれる。全文の入れ替えは、ここだけを通すこと
+   */
+  const replaceArticle = (filename, content) => {
+    textarea.value = content
+    setCurrentFile(filename)
+    inputMode.refresh()
   }
   const collectFormFields = () => {
     const fields = {}
@@ -103,8 +122,7 @@ const bootstrap = async () => {
       setCurrentFile(target)
       return
     }
-    textarea.value = article.content
-    setCurrentFile(article.filename)
+    replaceArticle(article.filename, article.content)
     if (article.exists) {
       showFreshPreview()
       statusView.refresh(target)
@@ -240,8 +258,7 @@ const bootstrap = async () => {
     onArticleCreated: async (filename, content) => {
       imageLibrary.closeDetail()
       tabs.switchTab('files')
-      textarea.value = content
-      setCurrentFile(filename)
+      replaceArticle(filename, content)
       navigator.declareTarget({ type: 'article', path: filename })
       showFreshPreview()
       statusView.refresh(filename)
@@ -294,8 +311,7 @@ const bootstrap = async () => {
       success: () => '削除しました',
       failure: (json) => `削除できませんでした: ${json.error ?? '不明なエラー'}`,
       onSuccess: () => {
-        textarea.value = ''
-        setCurrentFile('')
+        replaceArticle('', '')
         navigator.declareTarget(null)
         if (statusEl) {
           statusEl.textContent = ''
@@ -402,16 +418,57 @@ const bootstrap = async () => {
   initDropReceiver(textarea, () => inputFileName.value, updatePreview, () => debouncedUpdate.cancel())
 
   // 記法への応答: 補完を先に配線する。補完ウィンドウが出ているあいだの改行は「候補を決める」操作で、
-  // 続きの用意（記法応答器）は、補完が引き受けなかった改行にだけ応じる
-  createCompletionController({
-    textarea,
-    window: createCompletionWindow({ doc: document, textarea }),
-    targets: {
-      image: createImageCompletionTarget(),
-      article: createArticleCompletionTarget(),
-    },
+  // 続きの用意（記法応答器）は、補完が引き受けなかった改行にだけ応じる。
+  // 全文のテキストエリアと、フォームモードの本文の欄の両方に、同じ応答を配線する
+  const completionTargets = {
+    image: createImageCompletionTarget(),
+    article: createArticleCompletionTarget(),
+  }
+  for (const bodyInput of [textarea, bodyTextarea]) {
+    createCompletionController({
+      textarea: bodyInput,
+      window: createCompletionWindow({ doc: document, textarea: bodyInput }),
+      targets: completionTargets,
+    })
+    initNotationResponder(bodyInput)
+  }
+
+  // ── 入力モード ──────────────────────────────────────────────────
+  // フォームモードでも保存・プレビュー・公開は全文のテキストエリアを相手にする。
+  // 欄や本文の欄への入力は全文同期器が全文へ反映し、それを自動保存とプレビュー更新の契機にする
+  const fullTextSynchronizer = createFullTextSynchronizer({
+    fullTextarea: textarea,
+    bodyTextarea,
+    onSynced: () => { debouncedSave(); debouncedUpdate() },
   })
-  initNotationResponder(textarea)
+  initDropReceiver(bodyTextarea, () => inputFileName.value, () => fullTextSynchronizer.sync(), () => debouncedUpdate.cancel())
+  const renderForm = createFrontmatterFormRenderer({ container: document.querySelector('#frontmatterForm') })
+  // 項目の欄の補完: ウィンドウは欄どうしで分け合い、打っている欄のすぐ下に出す
+  const attachFieldCompletion = createFieldCompletion({
+    window: createCompletionWindow({
+      doc: document,
+      textarea: null,
+      measure: (_textarea, doc) => measureFieldPosition(doc.activeElement),
+    }),
+    targets: completionTargets,
+  })
+  inputMode = createInputModeSwitcher({
+    fullTextarea: textarea,
+    bodyTextarea,
+    formEl: document.querySelector('#formMode'),
+    buttons: {
+      textarea: document.querySelector('#inputModeTextarea'),
+      form: document.querySelector('#inputModeForm'),
+    },
+    render: (fields) => {
+      const inputs = renderForm(fields, (name) => resolveFieldKind(inputFileName.value, name, templateResolver.templates))
+      inputs.forEach(({ input, kind }) => attachFieldCompletion(input, kind))
+      return inputs
+    },
+    synchronizer: fullTextSynchronizer,
+    memory: createInputModeMemory(),
+    notify: (message) => { if (inputModeNotice) inputModeNotice.textContent = message },
+  })
 
   // ── 初期化 ──────────────────────────────────────────────────────
   const url = new URL(location)
@@ -422,6 +479,8 @@ const bootstrap = async () => {
   await initSidebarContent(activeFile, { doc: document, syncActive: synchronizer.syncActive })
   await templateResolver.init()
   await imageLibrary.refresh()
+  // 記事を開いていなくても、覚えている入力モードで出す
+  inputMode.refresh()
   if (activeFile) {
     // 初期表示: アクティブ表示は initSidebarContent が済ませているため、同期は行わない
     await showArticleInPlace(activeFile, { syncActive: false })

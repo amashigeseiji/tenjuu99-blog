@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert'
 import { setImmediate as tick } from 'node:timers/promises'
-import { createCompletionController } from '../../packages/editor/js/completionController.js'
+import { createCompletionController, createFieldCompletion } from '../../packages/editor/js/completionController.js'
 import { initNotationResponder } from '../../packages/editor/js/notationResponder.js'
 import { createFakeTextarea, keydown } from './fixtures/fakeTextarea.js'
 
@@ -269,5 +269,73 @@ describe('補完コントローラー は 本文の打鍵に合わせて、補�
     textarea.dispatchEvent(new Event('compositionend'))
     await tick()
     assert.strictEqual(win.isOpen(), true)
+  })
+})
+
+describe('補完コントローラーは、項目の欄での打鍵に合わせて補完を進めることができる', () => {
+  const setupFields = () => {
+    const win = createFakeWindow()
+    const targets = {
+      image: {
+        candidates: async (query) => images.filter(p => p.includes(query)).map(p => ({ label: p, value: `/image/${p}` })),
+        notation: (c) => `![](${c.value})`,
+        fieldValue: (c) => c.value,
+      },
+      article: { candidates: async () => articles, notation: (c) => `[${c.label}](${c.value})` },
+    }
+    const attach = createFieldCompletion({
+      window: win, targets,
+      apply: (input, rewrite) => input.setRangeText(rewrite.insert, rewrite.from, rewrite.to),
+    })
+    const field = (kind) => {
+      const input = createFakeTextarea('')
+      attach(input, kind)
+      const type = async (text) => {
+        input.value += text
+        input.selectionStart = input.selectionEnd = input.value.length
+        input.dispatchEvent(Object.assign(new Event('input'), { isComposing: false }))
+        await tick()
+      }
+      const press = (key) => { const event = keydown(key); input.dispatchEvent(event); return event }
+      return { input, type, press }
+    }
+    return { win, field }
+  }
+
+  it('種類が画像の欄に打つと、欄の中身で絞り込んだ画像を補完ウィンドウに並べる', async () => {
+    const { win, field } = setupFields()
+    const cover = field('image')
+    await cover.type('sun')
+    assert.deepStrictEqual(win.shown.map(c => c.label), ['sunset.png'])
+  })
+  it('決めると、欄の中身が、記法ではなく画像のパスに置き換わる', async () => {
+    const { win, field } = setupFields()
+    const cover = field('image')
+    await cover.type('sun')
+    assert.strictEqual(cover.press('Enter').defaultPrevented, true)
+    assert.strictEqual(cover.input.value, '/image/sunset.png')
+    assert.strictEqual(win.isOpen(), false)
+  })
+  it('欄が空のときは、補完ウィンドウを出さない', async () => {
+    const { win, field } = setupFields()
+    const cover = field('image')
+    await cover.type('')
+    assert.strictEqual(win.isOpen(), false)
+  })
+  it('種類の無い欄、欄に入れる値を持たない補完対象の欄では、補完は働かない', async () => {
+    const { win, field } = setupFields()
+    await field(null).type('sun')
+    assert.strictEqual(win.isOpen(), false)
+    await field('article').type('は')
+    assert.strictEqual(win.isOpen(), false)
+  })
+  it('補完ウィンドウを分け合う欄が複数あっても、クリックで決めた候補は、打っている欄に入る', async () => {
+    const { win, field } = setupFields()
+    const cover = field('image')
+    const thumbnail = field('image')
+    await cover.type('shiba')
+    win.pick(win.shown[0])
+    assert.strictEqual(cover.input.value, '/image/shiba-inu.jpeg')
+    assert.strictEqual(thumbnail.input.value, '')
   })
 })

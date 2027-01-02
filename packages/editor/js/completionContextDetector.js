@@ -39,3 +39,19 @@ export function detectCompletionContext(text, cursor) {
     from: lineStart + open - (isImage ? 1 : 0),
   }
 }
+
+/**
+ * @vocab 補完文脈検出器
+ * @test tests/editor/completionContextDetector.test.js
+ * 項目の欄での補完の文脈を読み取る。欄では、欄の先頭からカーソルの手前までの全体が絞り込みの文字になり、
+ * 選ばれたときは、欄の先頭からカーソルまでが置き換わる。欄が空（カーソルが先頭）のあいだは文脈としない。
+ * どの #補完対象 の番かは、欄の #項目の種類 で決まっているので、本文のように読み取る必要はない。
+ * @param {string} kind 欄の項目の種類（同じ名前の補完対象が働く）
+ * @param {string} text 欄の中身
+ * @param {number} cursor カーソルの位置
+ * @returns {{ target: string, query: string, from: number }|null}
+ */
+export function detectFieldCompletionContext(kind, text, cursor) {
+  if (cursor <= 0) return null
+  return { target: kind, query: text.slice(0, cursor), from: 0 }
+}

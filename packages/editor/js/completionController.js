@@ -1,4 +1,4 @@
-import { detectCompletionContext } from './completionContextDetector.js'
+import { detectCompletionContext, detectFieldCompletionContext } from './completionContextDetector.js'
 import { applyBodyRewrite } from './bodyTextRewriter.js'
 import { isComposingKeydown } from './bodyTextInput.js'
 
@@ -10,7 +10,7 @@ import { isComposingKeydown } from './bodyTextInput.js'
 /**
  * @vocab 補完コントローラー
  * @test tests/editor/completionController.test.js
- * 本文の打鍵に合わせて #補完 を進める。
+ * 打鍵に合わせて #補完 を進める。相手は本文のほか、項目の欄でもよい（createFieldCompletion）。
  * - 打つたびに #補完文脈検出器 に尋ね、文脈があれば #補完対象 に候補を絞り込ませて #補完ウィンドウ を出す
  * - 合う候補が無い・文脈を外れた・本文からフォーカスが外れた、のいずれかで閉じる
  * - ウィンドウが出ているあいだだけ、上下で選び、Enter / Tab で決め、Escape で閉じる。ほかのキーには触らない。
@@ -23,6 +23,8 @@ import { isComposingKeydown } from './bodyTextInput.js'
  *   そのあいだの Enter / Tab は引き受けるだけで、本文には何も入れない
  * - 候補が届いた時点でも文脈を読みなおし、取り寄せを始めた記法から離れていれば、ウィンドウを出さない
  * - 候補を取り寄せられない・ウィンドウを出せないときは、書く邪魔をせず引き下がる
+ * - #補完ウィンドウ は、ほかの入力欄の補完コントローラーと分け合ってよい。
+ *   ウィンドウを出すたびに、クリックで決めた候補の届け先を自分にする
  * 変換中の打鍵には応じない。
  *
  * 改行を「候補を決める」操作として引き受けるので、改行に応じるほかの装置（記法応答器）より先に配線すること。
@@ -74,6 +76,7 @@ export function createCompletionController({ textarea, window: completionWindow,
       const current = detectNow()
       if (!current || current.from !== detected.from || current.target !== detected.target) return close()
       context = detected
+      completionWindow.onPick(pick)
       completionWindow.show(candidates)
     } catch (e) {
       console.log(e)
@@ -126,7 +129,32 @@ export function createCompletionController({ textarea, window: completionWindow,
   textarea.addEventListener('blur', close)
   // クリックでカーソルを動かしたら、打っていた記法からは離れたとみなす
   textarea.addEventListener('click', close)
-  completionWindow.onPick(pick)
 
   return { close }
+}
+
+/**
+ * @vocab 補完コントローラー
+ * @test tests/editor/completionController.test.js
+ * 項目の欄で #補完 を進められるようにする。欄の #項目の種類 と同じ名前の #補完対象 が、その欄で働く。
+ * 欄の中身（カーソルの手前まで）の全体が絞り込みの文字になり、決めた候補は、
+ * 記法ではなく欄に入れる値（補完対象の fieldValue）として、欄の中身と置き換わる。
+ * 欄が空のあいだは補完ウィンドウを出さない。種類の無い欄、欄に入れる値を持たない補完対象の欄では働かない。
+ * @param {{ window: ReturnType<typeof import('./completionWindow.js').createCompletionWindow>,
+ *           targets: Record<string, CompletionTarget>,
+ *           apply?: typeof applyBodyRewrite }} deps window は欄どうしで分け合う
+ * @returns {(input: HTMLInputElement, kind: string|null) => void} 欄ひとつに補完を配線する
+ */
+export function createFieldCompletion({ window: completionWindow, targets, apply = applyBodyRewrite }) {
+  return (input, kind) => {
+    const target = targets[kind]
+    if (!target?.fieldValue) return
+    createCompletionController({
+      textarea: input,
+      window: completionWindow,
+      targets: { [kind]: { candidates: target.candidates, notation: target.fieldValue } },
+      detect: (text, cursor) => detectFieldCompletionContext(kind, text, cursor),
+      apply,
+    })
+  }
 }

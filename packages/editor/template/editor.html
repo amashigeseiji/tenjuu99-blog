@@ -56,7 +56,7 @@
     <form action="/editor" class="editor" method="post" id="editor">
       <div class="editor-options">
         <div class="editor-options-left">
-          <span id="fileStatus"><span id="currentFileName"></span><span id="publicationStatus"></span></span>
+          <span id="fileStatus"><span id="currentFileName"></span><span id="publicationStatus"></span><span class="input-mode-toggle" role="group" aria-label="入力モード"><button type="button" id="inputModeTextarea" aria-pressed="true">テキストエリア</button><button type="button" id="inputModeForm" aria-pressed="false">フォーム</button></span><span id="inputModeNotice" role="status"></span></span>
           <span id="imageDetailFileName" hidden></span>
           <input type="hidden" id="inputFileName" name="inputFileName" value="">
         </div>
@@ -70,6 +70,10 @@
         <textarea id="editorTextArea" name="content" cols="30" rows="10">
 {{ MARKDOWN_NOT_PARSED }}
         </textarea>
+        <div class="form-mode" id="formMode" hidden>
+          <div class="frontmatter-form" id="frontmatterForm"></div>
+          <textarea id="bodyTextArea" aria-label="本文" cols="30" rows="10"></textarea>
+        </div>
         <div class="preview">
           <div id="previewContent"></div>
         </div>

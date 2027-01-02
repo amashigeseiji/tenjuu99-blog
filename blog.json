@@ -13,6 +13,15 @@
   },
   "frontmatter_templates": [
     {
+      "path_prefix": "acceptance-frontmatter-form/",
+      "fields": {
+        "title": ""
+      },
+      "kinds": {
+        "cover": "image"
+      }
+    },
+    {
       "path_prefix": "book/",
       "fields": {
         "title": "",
@@ -22,6 +31,9 @@
         "isbn": "",
         "language": "ja",
         "in_stock": "true"
+      },
+      "kinds": {
+        "cover": "image"
       }
     }
   ],

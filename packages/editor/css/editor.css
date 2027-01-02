@@ -389,7 +389,8 @@ main:not(.sidebar-close) .editor {
 #confirmDialog .confirm-dialog-actions button.confirm-dialog-cancel:hover {
   background: #cacaca;
 }
-#editorTextArea {
+#editorTextArea,
+#bodyTextArea {
   resize: none;
   background: #cccccc;
   color: #333;
@@ -400,11 +401,87 @@ main:not(.sidebar-close) .editor {
   font-weight: 500;
   color: rgba(100,100,100,0.7);
 }
-#editorTextArea:focus {
+#editorTextArea:focus,
+#bodyTextArea:focus {
   background: #eee;
   transition: background 0.2s;
   outline: none;
   color: rgba(100,100,100,1);
+}
+.form-mode {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.form-mode[hidden] {
+  display: none;
+}
+#bodyTextArea {
+  flex: 1;
+  min-height: 0;
+}
+.frontmatter-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  max-height: 45%;
+  overflow-y: auto;
+  border-bottom: 1px solid #666;
+}
+.frontmatter-form:empty {
+  display: none;
+}
+.frontmatter-field {
+  display: grid;
+  grid-template-columns: 8em 1fr;
+  align-items: start;
+  gap: 2px 8px;
+}
+.frontmatter-field-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.frontmatter-field-value {
+  min-width: 0;
+  padding: 2px 5px;
+  border: 1px solid #999;
+  border-radius: 3px;
+}
+textarea.frontmatter-field-value {
+  resize: vertical;
+  background: #e4e4e4;
+  color: #666;
+}
+.frontmatter-field-note {
+  grid-column: 2;
+  font-size: 0.8em;
+  color: #666;
+}
+.input-mode-toggle {
+  display: inline-flex;
+  margin-left: 12px;
+}
+.input-mode-toggle button {
+  padding: 0 8px;
+  border: 1px solid #999;
+  background: #fff;
+  color: #555;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+.input-mode-toggle button + button {
+  border-left: 0;
+}
+.input-mode-toggle button[aria-pressed="true"] {
+  background: var(--light-green);
+  color: #fff;
+}
+#inputModeNotice:not(:empty) {
+  margin-left: 8px;
+  font-size: 0.85em;
+  color: #b04a4a;
 }
 form select {
   padding: 5px;
@@ -724,7 +801,8 @@ form select {
   .preview {
     display: none;
   }
-  #editorTextArea {
+  #editorTextArea,
+  .form-mode {
     flex-basis: 100%;
     box-shadow: none;
   }
