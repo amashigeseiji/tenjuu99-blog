@@ -247,6 +247,14 @@
       "context": "editor",
       "witness": { "acceptance": ["tests/acceptance/editor-frontmatter-form.spec.ts#US-02: 画像挿入後にプレビューでその場で確認できる（フロントマターの画像の項目の欄でも）"] },
       "settled": { "date": "2027-01-03", "project": "editor-frontmatter-form", "devices": ["ドロップレシーバー", "フォーム描画器", "項目の型レジストリ", "値の並び編集器", "画像アップローダー"], "unitTests": ["tests/editor/fieldDropReceiver.test.js#ドロップレシーバーは、項目の欄にドロップされた画像のパスを、その欄に入れることができる", "tests/editor/fieldDropReceiver.test.js#ドロップレシーバーは、項目の欄にドロップされた画像のパスを、その欄に入れることができる（境目）", "tests/editor/fieldDropReceiver.test.js#ドロップレシーバーは、画像をドロップできる場所であることを、ドラッグのあいだ示すことができる", "tests/editor/fieldDropReceiver.test.js#ドロップレシーバーは、サイトに追加できなかった画像があったことを、作成者に示すことができる", "tests/editor/fieldDropReceiver.test.js#ドロップレシーバーは、まとめてドロップされた画像を、ドロップした順に並びの末尾へ足すことができる", "tests/editor/frontmatterFormRenderer.test.js#フォーム描画器は、画像の型の項目の欄を、画像をドロップできる場所として差し出すことができる"] }
+    },
+    {
+      "id": "act-0033",
+      "actor": "作成者",
+      "claim": "既にあるカテゴリーを、ほかの記事で表記を確かめずに記事に付けられる",
+      "context": "editor",
+      "witness": { "acceptance": ["tests/acceptance/editor-frontmatter-form.spec.ts#US-02: 既にあるカテゴリーを、表記を確かめずに記事に付ける"] },
+      "settled": { "date": "2027-01-03", "project": "editor-frontmatter-form", "devices": ["カテゴリー補完対象", "カテゴリー候補エンドポイント", "項目の型レジストリ", "フォーム描画器", "項目書き戻し器", "補完コントローラー"], "unitTests": ["tests/editor/fieldTypeRegistry.test.js#項目の型レジストリは、階層の並びを、階層をつないだ1行の文字にすることができる", "tests/editor/fieldTypeRegistry.test.js#項目の型レジストリは、階層をつないだ1行の文字を、階層の並びにすることができる", "tests/editor/frontmatterFormRenderer.test.js#フォーム描画器は、カテゴリーの型の項目を、階層をつないだ1行の欄として出すことができる", "tests/editor/frontmatterFieldWriter.test.js#項目書き戻し器は、値の無かった項目に、階層の並びを1行の配列で書くことができる", "tests/editor/categoryCompletionTarget.test.js#カテゴリー補完対象は、打った文字に合うカテゴリーパスを、階層をつないだ1行の補完候補として挙げることができる", "tests/editor/categoryCompletionTarget.test.js#カテゴリー補完対象は、選ばれた補完候補から、欄に入れる文字を答えることができる", "tests/editor/categoryCompletionTarget.test.js#カテゴリー補完対象は、開いている記事のパスを添えて、補完候補を取り寄せることができる", "tests/editor/categoryCandidatesEndpoint.test.js#カテゴリー候補エンドポイントは、記事のパスから、その記事が属するカテゴリーシステムで使われているカテゴリーパスを挙げることができる", "tests/editor/categoryCandidatesEndpoint.test.js#カテゴリー候補エンドポイントは、いま手元にある記事を読んで、付けたばかりのカテゴリーも挙げることができる", "tests/editor/categoryCandidatesEndpoint.test.js#カテゴリー候補エンドポイントは、どのカテゴリーシステムにも属さない記事に、候補なしと答えることができる"] }
     }
   ]
 }
