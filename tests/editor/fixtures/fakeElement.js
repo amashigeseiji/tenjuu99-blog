@@ -12,6 +12,7 @@ export function createFakeElement(tag = 'div') {
     hidden: false, textContent: '', className: '', value: '', parent: null,
     focused: false,
     focus() { el.focused = true },
+    contains(node) { return node === el || el.children.some(child => child.contains?.(node)) },
     setAttribute(name, value) { el.attributes[name] = String(value) },
     getAttribute(name) { return el.attributes[name] ?? null },
     append(...nodes) { nodes.forEach(node => { node.parent = el }); el.children.push(...nodes) },

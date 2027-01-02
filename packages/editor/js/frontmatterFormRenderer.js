@@ -3,7 +3,7 @@ import { createValueListEditor } from './valueListEditor.js'
 import { isComposingKeydown } from './bodyTextInput.js'
 import { isImagePath } from './imagePathDetector.js'
 import {
-  controlOf, canRead, toFieldValue, toFileText, completionTargetOf, showsImage, isListValue, toListValue,
+  controlOf, canRead, toFieldValue, toFileText, completionTargetOf, showsImage, isListValue, toListValue, acceptsImageDrop,
 } from './fieldTypeRegistry.js'
 
 /**
@@ -22,9 +22,11 @@ import {
  * 欄の種別（1行の欄・チェックボックス・値の並び）によらず、onChange で、書き換わるたびにファイルに書く文字
  * （ #値が複数ある項目 では値の並び）を知らせる。completion は、その欄で働く補完（働かなければ null）。
  * 値が1つの項目では input が値の欄。 #値が複数ある項目 では list が値の並び（画面に出している文字の並び）、addInput が足す欄。
+ * drop は、その欄の、画像をドロップできる場所（画像の型の項目でなければ null）。
  * @typedef {{ index: number, name: string, definition: FieldDefinition,
  *             onChange: (listener: (value: string|(string|number)[]) => void) => void,
  *             completion: FieldCompletion|null,
+ *             drop: import('./dropReceiver.js').FieldDropArea|null,
  *             input?: HTMLInputElement,
  *             list?: ReturnType<typeof createValueListEditor>, addInput?: HTMLInputElement }} FieldEntry
  */
@@ -54,6 +56,8 @@ const imageSrcOf = (raw) => {
  * - 書いてある値がその型として読めないときは、型の指定が無い項目と同じ欄で、書いてあるとおりに出し、その旨を添える
  * - 画像の型（ #項目の型 ）の値には、その画像の見た目を添える
  * - 定義の読めない書き方（知らない型など）は、その項目の欄に添えて示す
+ * - 画像の型の項目の欄は、手元の画像をドロップできる場所として差し出す（受け付けるのは #ドロップレシーバー ）。
+ *   入れられたパスは、値が1つの項目では欄の中身と置き換え、 #値が複数ある項目 では並びの末尾に足す
  * - #値が複数ある項目 は、値1つずつの行（外す・前へ・後ろへ）の並びと、足す欄として出す。
  *   並びの書き換えは #値の並び編集器 に任せ、書き換わるたびに並びを出しなおす。
  *   出しなおしたあとも、動かした値のボタン（外したあとは足す欄）にフォーカスを置き、キーボードで続けて操作できるようにする。
@@ -133,6 +137,26 @@ export function createFrontmatterFormRenderer({ container, doc = document }) {
     return note
   }
 
+  /**
+   * 欄を、画像をドロップできる場所にする。ドロップについての知らせ（追加できなかった画像など）を出す注記も作る。
+   * @param {string} type 項目の型の名前
+   * @param {boolean} multiple 値を何枚も並べる項目か
+   * @param {(path: string) => void} put 画像のパスを欄に入れる操作
+   * @returns {{ dropNote: HTMLElement[], dropOf: (area: HTMLElement) => import('./dropReceiver.js').FieldDropArea|null }}
+   *   dropNote は欄に添える注記（ドロップを受けない型では空）、dropOf は欄の行からドロップできる場所を作るもの
+   */
+  const createDrop = (type, multiple, put) => {
+    if (!acceptsImageDrop(type)) return { dropNote: [], dropOf: () => null }
+    const note = createNote('', 'frontmatter-field-note frontmatter-field-drop-note')
+    note.setAttribute('role', 'alert')
+    note.hidden = true
+    const show = (message) => {
+      note.textContent = message
+      note.hidden = message === ''
+    }
+    return { dropNote: [note], dropOf: (area) => ({ area, multiple, put, note: show }) }
+  }
+
   /** 定義の読めない書き方を、欄に添える注記にする */
   const createProblemNotes = (definition) =>
     definition.problems.map(problem => createNote(`設定: ${problem}`, 'frontmatter-field-note frontmatter-field-problem'))
@@ -161,32 +185,46 @@ export function createFrontmatterFormRenderer({ container, doc = document }) {
   /**
    * 値が1つの項目の欄を作る。欄の形は型で決まる。画像の型なら、画像の見た目を添える。
    * 書いてある値がその型として読めないときは、型の指定が無い項目と同じ欄で出し、その旨を添える。
+   * droppable が偽のとき（並びとして読めない値を出しているとき）は、ドロップで値を置き換えさせない。
    * @returns {{ row: HTMLElement, input: HTMLInputElement,
-   *             onChange: (listener: (value: string) => void) => void, completion: FieldCompletion|null }}
+   *             onChange: (listener: (value: string) => void) => void, completion: FieldCompletion|null,
+   *             drop: import('./dropReceiver.js').FieldDropArea|null }}
    */
-  const createSingleRow = (field, definition) => {
+  const createSingleRow = (field, definition, droppable = true) => {
     // その型として読めない値は、型の指定が無い項目（文字列）として扱う
     const readable = canRead(definition.type, field.value)
     const type = readable ? definition.type : 'string'
     const control = controlOf(type)
     const input = createInput(field, type, control, toFieldValue(type, field.value))
     const extras = readable ? [] : [createNote(unreadableNote(definition.type))]
+    /** 欄に添えた画像を、欄の中身に合わせる（画像を添えない型では何もしない） */
+    let showThumb = () => {}
     if (showsImage(type)) {
       const { thumb, show } = createThumb(imageSrcOf(field.value))
-      input.addEventListener('input', () => show(imageSrcOf(input.value)))
+      showThumb = () => show(imageSrcOf(input.value))
+      input.addEventListener('input', showThumb)
       extras.push(thumb)
     }
     const target = completionTargetOf(type)
+    /** @type {((value: string) => void)[]} 書き換えを知らせる先 */
+    const listeners = []
+    const emit = (value) => listeners.forEach(listener => listener(value))
+    // チェックボックスは、打鍵ではなくチェックの切り替えで書き換わる
+    if (control === 'checkbox') input.addEventListener('change', () => emit(toFileText(type, input.checked)))
+    // 打ちかけで、欄がまだ値として読めていないあいだ（数字用の欄の「-」だけ、など）は知らせない
+    else input.addEventListener('input', () => { if (!input.validity?.badInput) emit(toFileText(type, input.value)) })
+    // ドロップで入ったパスは、打鍵を装わずに知らせる（打鍵に応じる補完が、選び終えた値に対して開かないように）
+    const { dropNote, dropOf } = createDrop(droppable ? type : 'string', false, (path) => {
+      input.value = path
+      showThumb()
+      emit(toFileText(type, path))
+    })
+    const row = createRow(field, input, ...extras, ...dropNote, ...createProblemNotes(definition))
     return {
-      row: createRow(field, input, ...extras, ...createProblemNotes(definition)),
+      row,
+      drop: dropOf(row),
       input,
-      // チェックボックスは、打鍵ではなくチェックの切り替えで書き換わる
-      onChange: control === 'checkbox'
-        ? (listener) => input.addEventListener('change', () => listener(toFileText(type, input.checked)))
-        // 打ちかけで、欄がまだ値として読めていないあいだ（数字用の欄の「-」だけ、など）は知らせない
-        : (listener) => input.addEventListener('input', () => {
-          if (!input.validity?.badInput) listener(toFileText(type, input.value))
-        }),
+      onChange: (listener) => { listeners.push(listener) },
       completion: target ? { input, target } : null,
     }
   }
@@ -278,13 +316,14 @@ export function createFrontmatterFormRenderer({ container, doc = document }) {
     list.onChange(renderItems)
     renderItems(values)
     const column = create('div', 'frontmatter-field-list-body')
-    column.append(items, addRow, ...createProblemNotes(definition))
+    const { dropNote, dropOf } = createDrop(type, true, (path) => list.add(path))
+    column.append(items, addRow, ...dropNote, ...createProblemNotes(definition))
     row.append(createName(field), column)
     const target = completionTargetOf(type)
     // 足す欄で決めた候補は、そのまま並びの最後に足す
     const completion = target ? { input: addInput, target, onPicked: commit } : null
     const onChange = (listener) => list.onChange(current => listener(current.map(text => toListValue(type, text))))
-    return { row, list, addInput, completion, onChange }
+    return { row, list, addInput, completion, onChange, drop: dropOf(row) }
   }
 
   return (fields, definitionOf) => {
@@ -296,13 +335,14 @@ export function createFrontmatterFormRenderer({ container, doc = document }) {
       const valueList = definition.multiple ? readValueList(field) : null
       // 並んでいる値が項目の型に合わない（文字列の項目に数字が並んでいる、など）ときは、並びとして読めない値として扱う
       if (valueList && valueList.values.every(value => isListValue(definition.type, value))) {
-        const { row, list, addInput, completion, onChange } = createListRow(field, definition, valueList.values)
-        entries.push({ ...base, list, addInput, onChange, completion })
+        const { row, list, addInput, completion, onChange, drop } = createListRow(field, definition, valueList.values)
+        entries.push({ ...base, list, addInput, onChange, completion, drop })
         return row
       }
       if (field.multiline) return createReadOnlyRow(field, definition)
-      const { row, input, onChange, completion } = createSingleRow(field, definition)
-      entries.push({ ...base, input, onChange, completion })
+      // 値が複数ある項目なのに並びとして読めなかった値は、ドロップで置き換えさせない（勝手に書き換えない）
+      const { row, input, onChange, completion, drop } = createSingleRow(field, definition, !definition.multiple)
+      entries.push({ ...base, input, onChange, completion, drop })
       return row
     })
     container.replaceChildren(...rows)

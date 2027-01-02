@@ -14,11 +14,12 @@
  * - isListValue: 並んでいる値（ファイルから読んだ値）が、この型の値か
  * - toListValue: 足す欄の文字を、並びの値（ファイルに書く値）にする
  * - image: 値に画像の見た目を添えるか
+ * - imageDrop: 欄が、手元の画像のドロップを受けるか
  * @typedef {{ control: FieldControl, canRead: (text: string) => boolean,
  *             toFieldValue: (text: string) => string|boolean, toFileText: (value: string|boolean) => string,
  *             completionTarget: string|null, multiple: boolean,
  *             isListValue: (value: unknown) => boolean, toListValue: (text: string) => string|number,
- *             image: boolean }} FieldTypeRule
+ *             image: boolean, imageDrop: boolean }} FieldTypeRule
  */
 
 /** 書いてあるとおりの文字を、そのまま欄に出し、そのままファイルに書く型の決まり */
@@ -32,6 +33,7 @@ const asWritten = {
   isListValue: (value) => typeof value === 'string',
   toListValue: (text) => text,
   image: false,
+  imageDrop: false,
 }
 
 /**
@@ -53,7 +55,7 @@ const isCalendarDate = (text) => {
  */
 const FIELD_TYPES = {
   string: asWritten,
-  image: { ...asWritten, completionTarget: 'image', image: true },
+  image: { ...asWritten, completionTarget: 'image', image: true, imageDrop: true },
   number: {
     ...asWritten,
     control: 'number',
@@ -212,4 +214,15 @@ export function toListValue(typeName, text) {
  */
 export function showsImage(typeName) {
   return ruleOf(typeName).image
+}
+
+/**
+ * @vocab 項目の型レジストリ
+ * @test tests/editor/fieldTypeRegistry.test.js
+ * その型の欄が、手元の画像のドロップを受けるかを答える。
+ * @param {string} typeName
+ * @returns {boolean}
+ */
+export function acceptsImageDrop(typeName) {
+  return ruleOf(typeName).imageDrop
 }

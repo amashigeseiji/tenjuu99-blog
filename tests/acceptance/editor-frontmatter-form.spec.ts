@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page, type Locator } from '@playwright/test'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { previewHtml } from '../editor/fixtures/previewContent.js'
@@ -363,6 +363,19 @@ const addInput = (page: Page, name: string) => listField(page, name).getByRole('
 /** 既にサイトにある画像をもう2枚置く（並びの材料） */
 const extraImages = ['frontmatter-form-page-1.png', 'frontmatter-form-page-2.png']
 const urlOf = (name: string) => `/image/${workDir}/${name}`
+/**
+ * 手元の画像を、項目の欄にドロップする。
+ * @param area ドロップする欄
+ * @param names 手元の画像のファイル名（ドロップする順）
+ */
+async function dropImages(area: Locator, names: string[]) {
+  await area.evaluate((el, { names, base64 }) => {
+    const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0))
+    const dataTransfer = new DataTransfer()
+    names.forEach(name => dataTransfer.items.add(new File([bytes], name, { type: 'image/png' })))
+    el.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }))
+  }, { names, base64: TINY_PNG.toString('base64') })
+}
 const [coverUrl, page1Url, page2Url] = [imageUrl, urlOf(extraImages[0]), urlOf(extraImages[1])]
 
 test.beforeAll(async () => {
@@ -500,6 +513,44 @@ test.describe('US-01: フロントマターを項目ごとに型に合った欄�
 
 test.describe('US-04: 値が複数ある項目に、値を1つずつ足し、外し、順番を入れ替える', () => {
   const threeImages = `---\ntitle: 本\nimages: ["${coverUrl}", "${page1Url}", "${page2Url}"]\n---\n{{images}}\n`
+
+  test('シナリオ 1: 手元の画像を、画像を並べる項目に足す', async ({ page }) => {
+    // Given: 本の記事を新しく作り、フォームモードで開いている（images は、画像を何枚も並べる型の項目）
+    await openWorkArticle(page, '---\ntitle: 新しい本\nimages:\n---\n{{images}}\n')
+    await switchToForm(page)
+    await expect(listItems(page, 'images')).toHaveCount(0)
+
+    // When: images の欄に、手元の表紙の画像をドロップする
+    await dropImages(listField(page, 'images'), ['dropped-cover.png'])
+
+    // Then: その画像がサイトに追加され、その記事の画像の置き場に入る（本文にドロップしたときと同じ場所）
+    const dropped = (name: string) => new RegExp(`/image/${workDir}/work/${name}\\.\\w+`)
+    await expect(listItems(page, 'images')).toHaveCount(1)
+    await expect.poll(() => fs.readdirSync(path.join(imageDir, 'work')).join(' ')).toMatch(/dropped-cover\.\w+/)
+
+    // And: images の欄に、その画像が1枚目として並び、どの画像かが見て分かる
+    await expect(listItems(page, 'images').nth(0)).toContainText(dropped('dropped-cover'))
+    await expect(listItems(page, 'images').nth(0).locator('img')).toHaveAttribute('src', dropped('dropped-cover'))
+
+    // When: 続けて中面の画像を2枚ドロップする
+    await dropImages(listField(page, 'images'), ['dropped-page1.png', 'dropped-page2.png'])
+
+    // Then: images の欄に、3枚がドロップした順に並ぶ
+    await expect(listItems(page, 'images')).toHaveCount(3)
+    await expect(listItems(page, 'images').nth(1)).toContainText(dropped('dropped-page1'))
+    await expect(listItems(page, 'images').nth(2)).toContainText(dropped('dropped-page2'))
+
+    // When: テキストエリアモードに切り替える
+    await modeButton(page, 'テキストエリア').click()
+
+    // Then: images に、3枚の画像のパスがその順で並んでいる
+    const inOrder = /dropped-cover\.\w+[\s\S]*dropped-page1\.\w+[\s\S]*dropped-page2\.\w+/
+    await expect(fullTextarea(page)).toHaveValue(inOrder)
+    await expect.poll(savedFile).toMatch(inOrder)
+
+    // And: プレビューの本のページに、その順番で画像が出る
+    await expect.poll(() => previewHtml(page)).toMatch(inOrder)
+  })
 
   test('シナリオ 2: 値を外す', async ({ page }) => {
     // Given: フォームモードで、images に画像が3枚並んだ記事を開いている
@@ -663,5 +714,29 @@ test.describe('US-02: 既にある画像を、パスを調べずに本文に入�
     // And: その画像は、記事から参照されている画像として読まれる（記事の公開対象に含まれる）
     await gotoWithRetry(page, `/editor?image=${encodeURIComponent(`image/${imagePath}`)}`)
     await expect(page.locator('.image-detail-references')).toContainText(workArticle)
+  })
+})
+
+// 維持される既存の行為: act-0003（ドロップする場所が、フロントマターの画像の項目の欄でも）
+// 既存 witness: tests/acceptance/editor-realtime-preview.spec.ts#US-02: 画像挿入後にプレビューでその場で確認できる
+test.describe('US-02: 画像挿入後にプレビューでその場で確認できる（フロントマターの画像の項目の欄でも）', () => {
+  test('画像の項目の欄に画像をドロップすると、サイトに追加され、プレビューでその場で確認できる', async ({ page }) => {
+    // Given: 作成者がフォームモードで記事を開いている（cover は画像の型の項目）
+    await openWorkArticle(page, `---\ntitle: 本\ncover: ${coverUrl}\n---\n{{cover}}\n`)
+    await switchToForm(page)
+
+    // When: 画像ファイルを、cover の欄にドロップする
+    await dropImages(field(page, 'cover').locator('xpath=ancestor::label'), ['dropped-single.png'])
+
+    // Then: 画像がサイトに追加され、記事の画像の置き場に入る。欄には、記法ではなく画像のパスがそのまま入る
+    const dropped = new RegExp(`^/image/${workDir}/work/dropped-single\\.\\w+$`)
+    await expect(field(page, 'cover')).toHaveValue(dropped)
+    // （選び終えた値なので、補完の候補は開かない）
+    await expect(completionWindow(page)).toBeHidden()
+    await expect.poll(() => fs.readdirSync(path.join(imageDir, 'work')).join(' ')).toMatch(/dropped-single\.\w+/)
+    await expect.poll(savedFile).toMatch(/^cover: \/image\/.*dropped-single\.\w+$/m)
+
+    // And: プレビューでその場で確認できる
+    await expect.poll(() => previewHtml(page)).toMatch(/dropped-single\.\w+/)
   })
 })

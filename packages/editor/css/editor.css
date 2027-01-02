@@ -435,9 +435,10 @@ main:not(.sidebar-close) .editor {
   flex-direction: column;
   /* 右は、すぐ隣のプレビューとの間に余裕をとる */
   padding: 2px 16px 2px 8px;
-  /* プレビューの背景が白くても境目が分かるよう、テキストエリアと同じ影を右の端に落とす */
+  /* プレビューの背景が白くても境目が分かるよう、テキストエリアと同じ影を右の端に落とす。
+     ぼかしの分だけ影を縮めて、上下の縁には回り込ませない */
   background: #eee;
-  box-shadow: inset -0.1em 0em 0.3em 0 rgba(0,0,0, 0.5);
+  box-shadow: inset -0.4em 0em 0.3em -0.3em rgba(0,0,0, 0.5);
   flex: 0 1 auto;
   min-height: 0;
   /* 項目が多くても、フォーム全体は編集領域の4割までにとどめ、本文の欄を下へ押しやらない（超えた分は中でスクロールする） */
@@ -450,7 +451,8 @@ main:not(.sidebar-close) .editor {
 }
 .frontmatter-field {
   display: grid;
-  grid-template-columns: 8em 1fr;
+  /* 値の列は、中の欄の幅に押し広げられずに縮む（欄が隣のプレビューへはみ出さない） */
+  grid-template-columns: 8em minmax(0, 1fr);
   align-items: start;
   gap: 2px 8px;
   /* 項目どうしは、項目の中の値どうし（2px）より広く空け、線で区切る */
@@ -476,9 +478,11 @@ main:not(.sidebar-close) .editor {
   height: 16px;
   margin: 3px 0;
 }
+/* 数字と日付の欄は、ほかの欄より短くして見分けやすくする。列が狭くなれば、列の幅までで縮む */
 .frontmatter-field-value[type="number"],
 .frontmatter-field-value[type="date"] {
   justify-self: start;
+  box-sizing: border-box;
   width: 12em;
   max-width: 100%;
 }
@@ -552,8 +556,18 @@ textarea.frontmatter-field-value {
   font-size: 0.8em;
   color: #666;
 }
-.frontmatter-field-problem {
+.frontmatter-field-problem,
+.frontmatter-field-drop-note {
   color: #b03030;
+}
+/* 画像をドロップできる欄の上にファイルを運んでいるあいだ、その欄を縁取って示す */
+.frontmatter-field[data-dropping] {
+  outline: 2px dashed #4a90d9;
+  outline-offset: -2px;
+  background: #e3effb;
+}
+.frontmatter-field-note[hidden] {
+  display: none;
 }
 .input-mode-toggle {
   display: inline-flex;

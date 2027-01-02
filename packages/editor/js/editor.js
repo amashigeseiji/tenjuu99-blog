@@ -13,7 +13,7 @@ import { createOperationExecutor } from './operationExecutor.js'
 import { createActiveStateSynchronizer } from './activeStateSynchronizer.js'
 import { createDisplayTargetNavigator } from './displayTargetNavigator.js'
 import { createImageLibraryView } from './imageLibraryView.js'
-import { initDropReceiver } from './dropReceiver.js'
+import { initDropReceiver, initFieldDropReceiver } from './dropReceiver.js'
 import { initNewFileCreationUI } from './newFileCreationUI.js'
 import { initSidebarContent, initSidebarToggle } from './sidebar.js'
 import { initSidebarTabs } from './sidebarTabs.js'
@@ -465,6 +465,18 @@ const bootstrap = async () => {
       // 補完は、項目の型が決める補完対象が働く（どの欄でどの補完対象が働くかは、フォーム描画器が欄に添えて返す）
       entries.forEach(({ completion }) => {
         if (completion) attachFieldCompletion(completion.input, completion.target, { onPicked: completion.onPicked })
+      })
+      // 画像の型の項目の欄は、手元の画像のドロップを受ける（どの欄が受けるかは、フォーム描画器が欄に添えて返す）
+      entries.forEach(({ drop }) => {
+        if (!drop) return
+        initFieldDropReceiver(drop, () => inputFileName.value, {
+          cancelPendingDebounce: () => debouncedUpdate.cancel(),
+          // 別の記事や入力モードに切り替わると、欄は作りなおされるか、使われなくなる
+          isActive: () => drop.area.isConnected && inputMode.mode() === 'form',
+          onOrphaned: (paths) => {
+            if (inputModeNotice) inputModeNotice.textContent = `画像をサイトに追加しましたが、追加のあいだに欄が切り替わったので、項目には入れていません: ${paths.join('、')}`
+          },
+        })
       })
       return entries
     },

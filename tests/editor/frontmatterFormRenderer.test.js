@@ -459,3 +459,59 @@ describe('フォーム描画器は、並びとして読めない値を、型の�
     assert.strictEqual(partsOf(container.children[0]).value.readOnly, true)
   })
 })
+
+describe('フォーム描画器は、画像の型の項目の欄を、画像をドロップできる場所として差し出すことができる', () => {
+  it('値が1つの画像の項目は、欄の行がドロップできる場所になり、入れたパスで欄の中身が置き換わる', () => {
+    const { container, render } = setup()
+    const entries = render(fields, (name) => name === 'cover' ? image : plain)
+    const { drop, onChange } = entries[1]
+    const changed = []
+    onChange(value => changed.push(value))
+    assert.strictEqual(drop.area, container.children[1])
+    assert.strictEqual(drop.multiple, false)
+    drop.put('/image/post/new.webp')
+    assert.strictEqual(entries[1].input.value, '/image/post/new.webp')
+    assert.deepStrictEqual(changed, ['/image/post/new.webp'])
+    assert.strictEqual(findAll(container.children[1], 'frontmatter-field-thumb')[0].src, '/image/post/new.webp')
+  })
+  it('画像を並べる項目は、欄の行がドロップできる場所になり、入れたパスが並びの末尾に足される', () => {
+    const { container, render } = setup()
+    const [{ drop, list, onChange }] = render(fieldsOf('images: ["/image/a.webp"]'), () => images)
+    const changed = []
+    onChange(value => changed.push(value))
+    assert.strictEqual(drop.area, container.children[0])
+    assert.strictEqual(drop.multiple, true)
+    drop.put('/image/b.webp')
+    assert.deepStrictEqual(list.values(), ['/image/a.webp', '/image/b.webp'])
+    assert.deepStrictEqual(changed, [['/image/a.webp', '/image/b.webp']])
+  })
+  it('画像の型でない項目の欄は、ドロップできる場所にならない', () => {
+    const { render } = setup()
+    const entries = render(fieldsOf('title: 本\ntags: ["a"]'), (name) => name === 'tags' ? strings : plain)
+    assert.deepStrictEqual(entries.map(({ drop }) => drop), [null, null])
+  })
+  it('画像を並べる項目でも、並びとして読めない値を出しているあいだは、ドロップできる場所にならない（値を置き換えない）', () => {
+    const { render } = setup()
+    const [{ drop }] = render(fieldsOf('images: /image/a.webp, /image/b.webp'), () => images)
+    assert.strictEqual(drop, null)
+  })
+  it('ドロップで入ったパスは、打鍵を装わずに知らせる（欄に、打鍵の知らせは起きない）', () => {
+    const { render } = setup()
+    const entries = render(fields, (name) => name === 'cover' ? image : plain)
+    let typed = false
+    entries[1].input.addEventListener('input', () => { typed = true })
+    entries[1].drop.put('/image/post/new.webp')
+    assert.strictEqual(typed, false)
+  })
+  it('ドロップについての知らせを、その項目の欄に添えて出し、空の知らせで消す', () => {
+    const { container, render } = setup()
+    const [{ drop }] = render(fieldsOf('images: ["/image/a.webp"]'), () => images)
+    const noteOf = () => findAll(container.children[0], 'frontmatter-field-drop-note')[0]
+    assert.strictEqual(noteOf().hidden, true)
+    drop.note('追加できませんでした')
+    assert.strictEqual(noteOf().textContent, '追加できませんでした')
+    assert.strictEqual(noteOf().hidden, false)
+    drop.note('')
+    assert.strictEqual(noteOf().hidden, true)
+  })
+})

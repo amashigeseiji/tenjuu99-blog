@@ -2,7 +2,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert'
 import {
   controlOf, canRead, toFieldValue, toFileText, completionTargetOf, isListValue, toListValue,
-  isKnownFieldType, fieldTypeNames, allowsMultiple, showsImage,
+  isKnownFieldType, fieldTypeNames, allowsMultiple, showsImage, acceptsImageDrop,
 } from '../../packages/editor/js/fieldTypeRegistry.js'
 
 describe('項目の型レジストリは、型の名前から、その型の欄の形を答えることができる', () => {
@@ -31,6 +31,9 @@ describe('項目の型レジストリは、型の名前から、その型の欄�
 
   it('画像の見た目を添える型は、画像だけ', () => {
     assert.deepStrictEqual(fieldTypeNames().filter(showsImage), ['image'])
+  })
+  it('手元の画像のドロップを受けるのは、画像の型の欄だけ', () => {
+    assert.deepStrictEqual(fieldTypeNames().filter(acceptsImageDrop), ['image'])
   })
 })
 
