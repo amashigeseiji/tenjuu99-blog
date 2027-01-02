@@ -434,3 +434,78 @@ draft: false
   assert.deepStrictEqual(result.tags, ['javascript', 'testing']);
   assert.strictEqual(result.draft, false);
 });
+
+describe('ページの文字列・真偽値のフィールドは、フロントマターの書き方によらず型が揃う', () => {
+  it('url に数値を書いても例外にならず、文字列として扱われる', () => {
+    const result = makePageData('test.md', '---\nurl: 123\n---\n本文')
+    assert.strictEqual(typeof result.url, 'string')
+    assert.ok(result.url.endsWith('123'))
+    assert.ok(result.__output.endsWith('123.html'))
+  })
+  it('title に数値・真偽値を書くと文字列になる', () => {
+    assert.strictEqual(makePageData('test.md', '---\ntitle: 2024\n---\n本文').title, '2024')
+    assert.strictEqual(makePageData('test.md', '---\ntitle: true\n---\n本文').title, 'true')
+  })
+  it('文字列のフィールドに null を書くとデフォルト値になる', () => {
+    const result = makePageData('test.md', '---\ntitle: null\nurl: null\ndescription: null\nog_description: null\ntemplate: null\next: null\n---\n本文')
+    assert.strictEqual(result.title, 'test')
+    assert.strictEqual(result.url, '/test')
+    assert.strictEqual(result.description, '')
+    assert.strictEqual(result.og_description, '')
+    assert.strictEqual(result.template, 'default.html')
+    assert.strictEqual(result.ext, 'html')
+    assert.strictEqual(result.__output, '/test.html')
+  })
+  it('文字列のフィールドの値が undefined になったときもデフォルト値になる', () => {
+    const result = makePageData('test.md', '---\ntitle: config.__no_such_key__\ntemplate: config.__no_such_key__\n---\n本文')
+    assert.strictEqual(result.title, 'test')
+    assert.strictEqual(result.template, 'default.html')
+  })
+  it('ext に数値を書くと文字列になる', () => {
+    const result = makePageData('test.md', '---\next: 123\n---\n本文')
+    assert.strictEqual(result.ext, '123')
+    assert.strictEqual(result.__output, '/test.123')
+  })
+  it('文字列のフィールドに書いた配列・オブジェクトはそのまま残る', () => {
+    const result = makePageData('test.md', '---\ntitle: ["a", "b"]\ndescription: {"a": 1}\n---\n本文')
+    assert.deepStrictEqual(result.title, ['a', 'b'])
+    assert.deepStrictEqual(result.description, { a: 1 })
+  })
+  it('url に配列・オブジェクトを書いても例外にならず、デフォルトの url になる', () => {
+    assert.strictEqual(makePageData('test.md', '---\nurl: ["a"]\n---\n本文').url, '/test')
+    assert.strictEqual(makePageData('test.md', '---\nurl: {"a": 1}\n---\n本文').url, '/test')
+  })
+  it('preview に文字列の "false" を書いてもプレビュー扱いにならない', () => {
+    const result = makePageData('test.md', '---\npreview: "false"\n---\n本文')
+    assert.strictEqual(result.preview, false)
+    assert.strictEqual(result.url, '/test')
+    assert.strictEqual(result.index, true)
+    assert.strictEqual(result.noindex, false)
+  })
+  it('preview に文字列の "true" を書くとプレビュー扱いになる', () => {
+    const result = makePageData('test.md', '---\npreview: "true"\n---\n本文')
+    assert.strictEqual(result.preview, true)
+    assert.strictEqual(result.url, '/preview/test')
+    assert.strictEqual(result.index, false)
+    assert.strictEqual(result.noindex, true)
+  })
+  it('真偽値のフィールドは、大文字小文字や前後の空白が違う true / false も真偽値になる', () => {
+    const result = makePageData('test.md', '---\nindex: False\nnoindex: TRUE\ndistribute: " false "\n---\n本文')
+    assert.strictEqual(result.index, false)
+    assert.strictEqual(result.noindex, true)
+    assert.strictEqual(result.distribute, false)
+  })
+  it('真偽値のフィールドでも、true / false に一致しない値はそのまま残る', () => {
+    const result = makePageData('test.md', '---\nindex: yes\nnoindex: 0\n---\n本文')
+    assert.strictEqual(result.index, 'yes')
+    assert.strictEqual(result.noindex, 0)
+  })
+  it('フロントマターがない記事の結果は変わらない', () => {
+    const result = makePageData('test.md', '本文')
+    assert.strictEqual(result.title, 'test')
+    assert.strictEqual(result.url, '/test')
+    assert.strictEqual(result.preview, false)
+    assert.strictEqual(result.__output, '/test.html')
+    assert.strictEqual(result.full_url, 'http://localhost:8000/test')
+  })
+})
