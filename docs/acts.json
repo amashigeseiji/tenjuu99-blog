@@ -255,6 +255,14 @@
       "context": "editor",
       "witness": { "acceptance": ["tests/acceptance/editor-frontmatter-form.spec.ts#US-02: 既にあるカテゴリーを、表記を確かめずに記事に付ける"] },
       "settled": { "date": "2027-01-03", "project": "editor-frontmatter-form", "devices": ["カテゴリー補完対象", "カテゴリー候補エンドポイント", "項目の型レジストリ", "フォーム描画器", "項目書き戻し器", "補完コントローラー"], "unitTests": ["tests/editor/fieldTypeRegistry.test.js#項目の型レジストリは、階層の並びを、階層をつないだ1行の文字にすることができる", "tests/editor/fieldTypeRegistry.test.js#項目の型レジストリは、階層をつないだ1行の文字を、階層の並びにすることができる", "tests/editor/frontmatterFormRenderer.test.js#フォーム描画器は、カテゴリーの型の項目を、階層をつないだ1行の欄として出すことができる", "tests/editor/frontmatterFieldWriter.test.js#項目書き戻し器は、値の無かった項目に、階層の並びを1行の配列で書くことができる", "tests/editor/categoryCompletionTarget.test.js#カテゴリー補完対象は、打った文字に合うカテゴリーパスを、階層をつないだ1行の補完候補として挙げることができる", "tests/editor/categoryCompletionTarget.test.js#カテゴリー補完対象は、選ばれた補完候補から、欄に入れる文字を答えることができる", "tests/editor/categoryCompletionTarget.test.js#カテゴリー補完対象は、開いている記事のパスを添えて、補完候補を取り寄せることができる", "tests/editor/categoryCandidatesEndpoint.test.js#カテゴリー候補エンドポイントは、記事のパスから、その記事が属するカテゴリーシステムで使われているカテゴリーパスを挙げることができる", "tests/editor/categoryCandidatesEndpoint.test.js#カテゴリー候補エンドポイントは、いま手元にある記事を読んで、付けたばかりのカテゴリーも挙げることができる", "tests/editor/categoryCandidatesEndpoint.test.js#カテゴリー候補エンドポイントは、どのカテゴリーシステムにも属さない記事に、候補なしと答えることができる"] }
+    },
+    {
+      "id": "act-0034",
+      "actor": "作成者",
+      "claim": "サイトにあるテンプレートを、名前を調べずに記事に指定できる",
+      "context": "editor",
+      "witness": { "acceptance": ["tests/acceptance/editor-frontmatter-form.spec.ts#US-03: サイトにあるテンプレートを、名前を調べずに記事に指定する"] },
+      "settled": { "date": "2027-01-03", "project": "editor-frontmatter-form", "devices": ["項目定義読み取り器", "項目の型レジストリ", "フォーム描画器"], "unitTests": ["tests/editor/fieldDefinitionReader.test.js#項目定義読み取り器は、項目の定義から選択肢を読み取ることができる", "tests/editor/fieldDefinitionReader.test.js#項目定義読み取り器は、定義に書かれた空の選択肢を、選択肢の1つとして読み取ることができる", "tests/editor/fieldDefinitionReader.test.js#項目定義読み取り器は、選択肢の読めない書き方を、定義に添えて答えることができる", "tests/editor/fieldTypeRegistry.test.js#項目の型レジストリは、選択の型の欄の形（選択肢から選ぶ欄）を答えることができる", "tests/editor/frontmatterFormRenderer.test.js#フォーム描画器は、選択の型の項目を、選択肢から選ぶ欄として出すことができる", "tests/editor/frontmatterFormRenderer.test.js#フォーム描画器は、空の選択肢が無い項目を、値が無いときだけ、何も選んでいない欄として出すことができる", "tests/editor/frontmatterFormRenderer.test.js#フォーム描画器は、選択肢に無い値が書かれた項目を、選ぶ欄のまま、書いてある値を選択肢に添えて出すことができる", "tests/editor/frontmatterFormRenderer.test.js#フォーム描画器は、選択の型で値が複数ある項目で、足す値を選択肢から選ばせることができる"] }
     }
   ]
 }
