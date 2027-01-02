@@ -855,12 +855,14 @@
       "en": "DropReceiver",
       "context": "editor",
       "domain": "solution",
-      "definition": "テキストエリア上のドロップ操作から画像ファイルを取り出す装置。",
+      "definition": "テキストエリア、または画像の型の項目の欄の上のドロップ操作から、画像ファイルを取り出す装置。項目の欄では、サイトに追加された画像のパスを欄に入れる（ #値が複数ある項目 では、並びの末尾に足す）。",
       "relations": [
         { "type": "references", "target": "インライン画像挿入", "note": "インライン画像挿入の起点" },
-        { "type": "references", "target": "画像アップローダー", "note": "取り出した画像ファイルを渡す" }
+        { "type": "references", "target": "画像アップローダー", "note": "取り出した画像ファイルを渡す" },
+        { "type": "references", "target": "値の並び編集器", "note": "並びに足す" },
+        { "type": "references", "target": "フォーム描画器", "note": "ドロップできる欄を受け取る" }
       ],
-      "src": "packages/editor/js/editor.js"
+      "src": "packages/editor/js/dropReceiver.js"
     },
     {
       "name": "画像アップローダー",

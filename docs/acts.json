@@ -239,6 +239,14 @@
       "context": "editor",
       "witness": { "acceptance": ["tests/acceptance/editor-frontmatter-form.spec.ts#US-04: 値が複数ある項目に、値を1つずつ足し、外し、順番を入れ替える"] },
       "settled": { "date": "2027-01-02", "project": "editor-frontmatter-form", "devices": ["項目分解器", "項目書き戻し器", "フォーム描画器", "値の並び編集器", "全文同期器"], "unitTests": ["tests/editor/frontmatterFieldSplitter.test.js#項目分解器は、1行の配列でもリストでも、項目の値を値の並びとして読むことができる", "tests/editor/frontmatterFieldWriter.test.js#項目書き戻し器は、書き換えた値の並びを、もとの書き方のまま書き戻すことができる", "tests/editor/frontmatterFormRenderer.test.js#フォーム描画器は、値が複数ある項目を、値1つずつの欄の並びとして出すことができる", "tests/editor/frontmatterFormRenderer.test.js#フォーム描画器は、並びとして読めない値を、型の指定が無い項目と同じ欄で出すことができる", "tests/editor/valueListEditor.test.js#値の並び編集器は、並びの末尾に値を足すことができる", "tests/editor/valueListEditor.test.js#値の並び編集器は、並びから値を外すことができる", "tests/editor/valueListEditor.test.js#値の並び編集器は、並びの中で値の順番を入れ替えることができる", "tests/editor/fullTextSynchronizer.test.js#全文同期器は、値の並びの書き換えを記事の全文に反映することができる"] }
+    },
+    {
+      "id": "act-0032",
+      "actor": "作成者",
+      "claim": "手元の画像を、フロントマターの画像の項目に、その場でサイトに追加して入れられる",
+      "context": "editor",
+      "witness": { "acceptance": ["tests/acceptance/editor-frontmatter-form.spec.ts#US-02: 画像挿入後にプレビューでその場で確認できる（フロントマターの画像の項目の欄でも）"] },
+      "settled": { "date": "2027-01-03", "project": "editor-frontmatter-form", "devices": ["ドロップレシーバー", "フォーム描画器", "項目の型レジストリ", "値の並び編集器", "画像アップローダー"], "unitTests": ["tests/editor/fieldDropReceiver.test.js#ドロップレシーバーは、項目の欄にドロップされた画像のパスを、その欄に入れることができる", "tests/editor/fieldDropReceiver.test.js#ドロップレシーバーは、項目の欄にドロップされた画像のパスを、その欄に入れることができる（境目）", "tests/editor/fieldDropReceiver.test.js#ドロップレシーバーは、画像をドロップできる場所であることを、ドラッグのあいだ示すことができる", "tests/editor/fieldDropReceiver.test.js#ドロップレシーバーは、サイトに追加できなかった画像があったことを、作成者に示すことができる", "tests/editor/fieldDropReceiver.test.js#ドロップレシーバーは、まとめてドロップされた画像を、ドロップした順に並びの末尾へ足すことができる", "tests/editor/frontmatterFormRenderer.test.js#フォーム描画器は、画像の型の項目の欄を、画像をドロップできる場所として差し出すことができる"] }
     }
   ]
 }
