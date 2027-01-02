@@ -201,8 +201,12 @@
       "actor": "作成者",
       "claim": "サイトに既にある画像を、パスを調べずに本文に入れられる",
       "context": "editor",
-      "witness": { "acceptance": ["tests/acceptance/editor-writing-assist.spec.ts#US-02: 既にある画像を、パスを調べずに本文に入れる"] },
-      "settled": { "date": "2027-01-01", "project": "editor-writing-assist", "devices": ["補完コントローラー", "補完文脈検出器", "画像補完対象", "画像候補エンドポイント", "補完ウィンドウ", "本文書き換え器"], "unitTests": ["tests/editor/completionController.test.js#補完コントローラー は 本文の打鍵に合わせて、補完ウィンドウを出し、補完候補を絞り込み、選ばれたものを本文に入れることができる", "tests/editor/completionContextDetector.test.js#補完文脈検出器 は カーソルの手前の本文から、どの補完対象を、どの文字で絞り込んでいるかを読み取ることができる", "tests/editor/imageCompletionTarget.test.js#画像補完対象 は サイトにある画像を補完候補として挙げ、打った文字で絞り込むことができる", "tests/editor/imageCompletionTarget.test.js#画像補完対象 は 選ばれた補完候補から、本文に入れる画像の記法を組み立てることができる", "tests/editor/imageCandidatesEndpoint.test.js#画像候補エンドポイント は サイトにある画像の一覧を返すことができる", "tests/editor/completionWindow.test.js#補完ウィンドウ は カーソルの位置に補完候補を並べ、ひとつ選ばせることができる", "tests/editor/completionWindow.test.js#補完ウィンドウ は 選ばずに打ち続ける作成者の入力を妨げずにいられる", "tests/editor/bodyTextRewriter.test.js#本文書き換え器 は 本文への書き換えを、取り消しの操作で戻せる形で適用できる"] }
+      "witness": { "acceptance": ["tests/acceptance/editor-writing-assist.spec.ts#US-02: 既にある画像を、パスを調べずに本文に入れる", "tests/acceptance/editor-frontmatter-form.spec.ts#US-02: 既にある画像を、パスを調べずに本文に入れる（フロントマターの画像の項目の欄でも）", "tests/acceptance/editor-frontmatter-form.spec.ts#US-02: 既にある画像を、パスを調べずに本文に入れる（画像を何枚も並べる項目でも）"] },
+      "settled": { "date": "2027-01-01", "project": "editor-writing-assist", "devices": ["補完コントローラー", "補完文脈検出器", "画像補完対象", "画像候補エンドポイント", "補完ウィンドウ", "本文書き換え器"], "unitTests": ["tests/editor/completionController.test.js#補完コントローラー は 本文の打鍵に合わせて、補完ウィンドウを出し、補完候補を絞り込み、選ばれたものを本文に入れることができる", "tests/editor/completionContextDetector.test.js#補完文脈検出器 は カーソルの手前の本文から、どの補完対象を、どの文字で絞り込んでいるかを読み取ることができる", "tests/editor/imageCompletionTarget.test.js#画像補完対象 は サイトにある画像を補完候補として挙げ、打った文字で絞り込むことができる", "tests/editor/imageCompletionTarget.test.js#画像補完対象 は 選ばれた補完候補から、本文に入れる画像の記法を組み立てることができる", "tests/editor/imageCandidatesEndpoint.test.js#画像候補エンドポイント は サイトにある画像の一覧を返すことができる", "tests/editor/completionWindow.test.js#補完ウィンドウ は カーソルの位置に補完候補を並べ、ひとつ選ばせることができる", "tests/editor/completionWindow.test.js#補完ウィンドウ は 選ばずに打ち続ける作成者の入力を妨げずにいられる", "tests/editor/bodyTextRewriter.test.js#本文書き換え器 は 本文への書き換えを、取り消しの操作で戻せる形で適用できる"] },
+      "resettled": [
+        { "date": "2027-01-02", "project": "editor-frontmatter-form", "acceptance": ["tests/acceptance/editor-frontmatter-form.spec.ts#US-02: 既にある画像を、パスを調べずに本文に入れる（フロントマターの画像の項目の欄でも）"], "devices": ["補完コントローラー", "画像補完対象", "フォーム描画器", "項目定義読み取り器"], "unitTests": ["tests/editor/frontmatterFormRenderer.test.js#フォーム描画器は、項目の型に合った欄を並べることができる"] },
+        { "date": "2027-01-02", "project": "editor-frontmatter-form", "acceptance": ["tests/acceptance/editor-frontmatter-form.spec.ts#US-02: 既にある画像を、パスを調べずに本文に入れる（画像を何枚も並べる項目でも）"], "devices": ["値の並び編集器", "補完コントローラー", "画像補完対象"], "unitTests": ["tests/editor/valueListEditor.test.js#値の並び編集器は、足す欄で補完候補が選ばれたとき、その値を並びに足すことができる"] }
+      ]
     },
     {
       "id": "act-0028",
@@ -211,6 +215,14 @@
       "context": "editor",
       "witness": { "acceptance": ["tests/acceptance/editor-writing-assist.spec.ts#US-03: 別の記事へのリンクを、パスを調べずに本文に張る"] },
       "settled": { "date": "2027-01-01", "project": "editor-writing-assist", "devices": ["補完コントローラー", "補完文脈検出器", "記事補完対象", "記事候補エンドポイント", "補完ウィンドウ", "本文書き換え器"], "unitTests": ["tests/editor/completionController.test.js#補完コントローラー は 本文の打鍵に合わせて、補完ウィンドウを出し、補完候補を絞り込み、選ばれたものを本文に入れることができる", "tests/editor/completionContextDetector.test.js#補完文脈検出器 は カーソルの手前の本文から、どの補完対象を、どの文字で絞り込んでいるかを読み取ることができる", "tests/editor/articleCompletionTarget.test.js#記事補完対象 は サイトにある記事を補完候補として挙げ、打った文字で絞り込むことができる", "tests/editor/articleCompletionTarget.test.js#記事補完対象 は 選ばれた補完候補から、本文に入れるリンクの記法を組み立てることができる", "tests/editor/articleCandidatesEndpoint.test.js#記事候補エンドポイント は 記事の題名とリンク先の一覧を返すことができる", "tests/editor/completionWindow.test.js#補完ウィンドウ は カーソルの位置に補完候補を並べ、ひとつ選ばせることができる", "tests/editor/completionWindow.test.js#補完ウィンドウ は 選ばずに打ち続ける作成者の入力を妨げずにいられる", "tests/editor/bodyTextRewriter.test.js#本文書き換え器 は 本文への書き換えを、取り消しの操作で戻せる形で適用できる"] }
+    },
+    {
+      "id": "act-0029",
+      "actor": "テンプレート制作者",
+      "claim": "フロントマターの項目の型と既定値を、項目ごとに一か所にまとめて書ける",
+      "context": "editor",
+      "witness": { "acceptance": ["tests/acceptance/editor-frontmatter-form.spec.ts#US-05: 項目の型と既定値を、項目ごとに一か所にまとめて書く"] },
+      "settled": { "date": "2027-01-02", "project": "editor-frontmatter-form", "devices": ["項目定義読み取り器", "テンプレートインジェクター"], "unitTests": ["tests/editor/fieldDefinitionReader.test.js#項目定義読み取り器は、記事のパスと項目名から、その項目の定義を答えることができる", "tests/editor/fieldDefinitionReader.test.js#項目定義読み取り器は、既定値だけを書いた今までの設定を、型の指定が無い定義として読むことができる", "tests/editor/editor-frontmatter-template.test.js#テンプレートインジェクターは、項目ごとにまとめた定義から既定値を取り出して、フロントマターの雛形を作ることができる"] }
     }
   ]
 }
