@@ -837,7 +837,7 @@
         { "type": "references", "target": "テンプレート設定" },
         { "type": "references", "target": "テンプレートマッチャー" }
       ],
-      "src": "packages/editor/js/editor.js"
+      "src": "packages/editor/js/templateResolver.js"
     },
     {
       "name": "テンプレートインジェクター",
@@ -875,7 +875,7 @@
         { "type": "references", "target": "アップロードエンドポイント", "note": "通信する" },
         { "type": "references", "target": "Markdown挿入器", "note": "受け取った画像パスを渡す" }
       ],
-      "src": "packages/editor/js/editor.js"
+      "src": "packages/editor/js/imageUploader.js"
     },
     {
       "name": "アップロードエンドポイント",
@@ -1026,7 +1026,7 @@
         { "type": "references", "target": "ドロップレシーバー", "note": "ドロップレシーバーの拡張" },
         { "type": "references", "target": "リアルタイムプレビュー更新", "note": "即時トリガー経路を担う" }
       ],
-      "src": "packages/editor/js/editor.js"
+      "src": "packages/editor/js/dropReceiver.js"
     },
     {
       "name": "公開ハンドラー",
@@ -1155,7 +1155,7 @@
         { "type": "references", "target": "アップロードエンドポイント", "note": "画像追加の確定時に呼び出す" },
         { "type": "references", "target": "画像ライブラリ", "note": "画像の追加導線を提供する" }
       ],
-      "src": "packages/editor/js/editor.js"
+      "src": "packages/editor/js/newFileCreationUI.js"
     },
     {
       "name": "カテゴリー",
@@ -1596,7 +1596,7 @@
       "domain": "solution",
       "definition": "メッセージと2つ以上の選択肢を提示し、作成者が選んだ選択肢の値を返す確認ダイアログ。ネイティブの確認ダイアログが使えない環境でも同じ見た目で動作する。特定のコンテキストに属さない独立した原始装置で、他の概念との関係を持たない。",
       "relations": [],
-      "src": "packages/editor/js/editor.js"
+      "src": "packages/editor/js/confirmDialog.js"
     },
     {
       "name": "表示対象",
