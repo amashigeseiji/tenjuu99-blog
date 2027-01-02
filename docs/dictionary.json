@@ -2199,15 +2199,14 @@
       "en": "FieldType",
       "context": "editor",
       "domain": "application",
-      "definition": "#フロントマター の項目の値1つが、どんな形かを表すもの。型が項目の欄（ #フロントマターフォーム ）の形を決める。いまあるのは文字列（指定なし）と画像。画像の型の欄では、画像が見え、 #補完 が働く（補完は型の働きの一つ）。どの項目がどの型かは、 #テンプレート制作者 が #項目の定義 に書く。",
+      "definition": "#フロントマター の項目の値1つが、どんな形かを表すもの。型が項目の欄（ #フロントマターフォーム ）の形を決める。いまあるのは文字列（指定なし）・画像・数字・真偽・日付。数字は数字用の欄、真偽はチェックボックス、日付は日付用の欄になる。画像の型の欄では、画像が見え、 #補完 が働く（補完は型の働きの一つ）。書いてある値がその型として読めないときは、文字列と同じ欄になる。どの項目がどの型かは、 #テンプレート制作者 が #項目の定義 に書く。",
       "relations": [
         { "type": "references", "target": "項目の定義", "note": "型が書かれる場所" },
         { "type": "references", "target": "フロントマターフォーム", "note": "欄の形を決める" },
         { "type": "references", "target": "補完対象", "note": "型が、その欄で働く補完対象を決める" },
         { "type": "references", "target": "補完", "note": "型の働きの一つ" },
-        { "type": "references", "target": "テンプレート制作者", "context": "ssg-core", "note": "型を決める人" }
-      ],
-      "src": null
+        { "type": "references", "target": "テンプレート制作者", "note": "型を決める人" }
+      ]
     },
     {
       "name": "項目の定義",
@@ -2298,12 +2297,13 @@
       "en": "FrontmatterFormRenderer",
       "context": "editor",
       "domain": "solution",
-      "definition": "項目の並びを、ひとつずつ名前と値の欄として画面に並べ、 #フロントマターフォーム を形にする装置。欄ごとの #項目の定義 を #項目定義読み取り器 に尋ね、 #項目の型 に合った欄を並べる。 #値が複数ある項目 は、値1つずつの欄の並びとして出す。型の指定が無い項目の、複数行にわたる値は、見えるが書き換えられない形で出す。材料は #項目分解器 が分けた項目。",
+      "definition": "項目の並びを、ひとつずつ名前と値の欄として画面に並べ、 #フロントマターフォーム を形にする装置。欄ごとの #項目の定義 を #項目定義読み取り器 に尋ね、 #項目の型 に合った欄を並べる。型ごとの欄の形は #項目の型レジストリ に尋ねる。定義の読めない書き方は、その項目の欄に添えて示す。 #値が複数ある項目 は、値1つずつの欄の並びとして出す。型の指定が無い項目の、複数行にわたる値は、見えるが書き換えられない形で出す。材料は #項目分解器 が分けた項目。",
       "relations": [
         { "type": "references", "target": "フロントマターフォーム", "note": "画面に出す" },
         { "type": "references", "target": "項目分解器", "note": "材料の出どころ" },
         { "type": "references", "target": "項目定義読み取り器", "note": "欄ごとの定義を尋ねる" },
         { "type": "references", "target": "項目の型", "note": "型に合った欄を並べる" },
+        { "type": "references", "target": "項目の型レジストリ", "note": "型ごとの欄の形を尋ねる" },
         { "type": "references", "target": "値が複数ある項目", "note": "値1つずつの欄の並びとして出す" },
         { "type": "references", "target": "値の並び編集器", "note": "並びの書き換えを任せる" }
       ],
@@ -2328,12 +2328,13 @@
       "en": "FieldDefinitionReader",
       "context": "editor",
       "domain": "solution",
-      "definition": "記事のパスと項目名から、その項目の #項目の定義 を答える装置。パスに合う #テンプレート設定 は、 #テンプレートマッチャー と同じ選び方で当てる。設定に無い項目には「型の指定なし・値は1つ」と答える。",
+      "definition": "記事のパスと項目名から、その項目の #項目の定義 を答える装置。パスに合う #テンプレート設定 は、 #テンプレートマッチャー と同じ選び方で当てる。設定に無い項目には「型の指定なし・値は1つ」と答える。読めない書き方（知らない型など）は、定義に添えて答える。",
       "relations": [
         { "type": "references", "target": "項目の定義", "note": "答える相手" },
         { "type": "references", "target": "テンプレート設定", "note": "定義の出どころ" },
         { "type": "references", "target": "テンプレートマッチャー", "note": "パスに合う設定の選び方" },
-        { "type": "references", "target": "フォーム描画器", "note": "使い手" }
+        { "type": "references", "target": "フォーム描画器", "note": "使い手" },
+        { "type": "references", "target": "項目の型レジストリ", "note": "知っている型かを尋ねる" }
       ],
       "src": "packages/editor/js/fieldDefinitionReader.js"
     },
@@ -2350,6 +2351,20 @@
         { "type": "references", "target": "補完コントローラー", "note": "足す欄で働く" }
       ],
       "src": "packages/editor/js/valueListEditor.js"
+    },
+    {
+      "name": "項目の型レジストリ",
+      "en": "FieldTypeRegistry",
+      "context": "editor",
+      "domain": "solution",
+      "definition": "用意されている #項目の型 を、型の名前で引けるようにまとめた装置。型ごとに、欄の形、ファイルに書いてある文字と欄の値との読み書き、その欄で働く #補完対象 を答える。型を足すときは、ここに1件足す。",
+      "relations": [
+        { "type": "references", "target": "項目の型", "note": "型の名前で引ける形でまとめる" },
+        { "type": "references", "target": "補完対象", "note": "型ごとに、その欄で働く補完対象を答える" },
+        { "type": "references", "target": "フォーム描画器", "note": "使い手。型ごとの欄の形を尋ねる" },
+        { "type": "references", "target": "項目定義読み取り器", "note": "使い手。知っている型かを尋ねる" }
+      ],
+      "src": "packages/editor/js/fieldTypeRegistry.js"
     },
     {
       "name": "ネイティブアプリシェル",

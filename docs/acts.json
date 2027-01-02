@@ -223,6 +223,22 @@
       "context": "editor",
       "witness": { "acceptance": ["tests/acceptance/editor-frontmatter-form.spec.ts#US-05: 項目の型と既定値を、項目ごとに一か所にまとめて書く"] },
       "settled": { "date": "2027-01-02", "project": "editor-frontmatter-form", "devices": ["項目定義読み取り器", "テンプレートインジェクター"], "unitTests": ["tests/editor/fieldDefinitionReader.test.js#項目定義読み取り器は、記事のパスと項目名から、その項目の定義を答えることができる", "tests/editor/fieldDefinitionReader.test.js#項目定義読み取り器は、既定値だけを書いた今までの設定を、型の指定が無い定義として読むことができる", "tests/editor/editor-frontmatter-template.test.js#テンプレートインジェクターは、項目ごとにまとめた定義から既定値を取り出して、フロントマターの雛形を作ることができる"] }
+    },
+    {
+      "id": "act-0030",
+      "actor": "作成者",
+      "claim": "フロントマターを、項目ごとに型に合った欄で書け、今までのテキストエリアとも行き来できる",
+      "context": "editor",
+      "witness": { "acceptance": ["tests/acceptance/editor-frontmatter-form.spec.ts#US-01: フロントマターを項目ごとの欄で書き、テキストエリアとも行き来する", "tests/acceptance/editor-frontmatter-form.spec.ts#US-01: フロントマターを項目ごとに型に合った欄で書き、テキストエリアとも行き来する（項目の型）"] },
+      "settled": { "date": "2027-01-02", "project": "editor-frontmatter-form", "devices": ["項目分解器", "項目書き戻し器", "入力モード切り替え器", "入力モード記憶器", "フォーム描画器", "全文同期器", "項目の型レジストリ", "項目定義読み取り器"], "unitTests": ["tests/editor/frontmatterFieldSplitter.test.js#項目分解器は、記事の全文をフロントマターの項目の並びと本文に分けることができる", "tests/editor/frontmatterFieldSplitter.test.js#項目分解器は、項目に分けられないフロントマターを見分けることができる", "tests/editor/frontmatterFieldWriter.test.js#項目書き戻し器は、書き換えた項目の行だけを差し替えて、記事の全文を組み立てなおすことができる", "tests/editor/inputModeSwitcher.test.js#入力モード切り替え器は、書きかけの内容を保ったまま入力モードを切り替えることができる", "tests/editor/inputModeSwitcher.test.js#入力モード切り替え器は、項目に分けられない記事ではテキストエリアモードにとどまることができる", "tests/editor/inputModeSwitcher.test.js#入力モード切り替え器は、フォームモードにできない旨を作成者に示すことができる", "tests/editor/inputModeMemory.test.js#入力モード記憶器は、最後に使った入力モードを覚えておき、次に開くときに答えることができる", "tests/editor/frontmatterFormRenderer.test.js#フォーム描画器は、項目をひとつずつ欄として並べることができる", "tests/editor/frontmatterFormRenderer.test.js#フォーム描画器は、複数行にわたる値を、書き換えられない形で見せることができる", "tests/editor/frontmatterFormRenderer.test.js#フォーム描画器は、項目の型に合った欄を並べることができる", "tests/editor/frontmatterFormRenderer.test.js#フォーム描画器は、その型として読めない値を、型の指定が無い項目と同じ欄で出すことができる", "tests/editor/frontmatterFormRenderer.test.js#フォーム描画器は、定義の読めない書き方を、その項目の欄に添えて示すことができる", "tests/editor/fullTextSynchronizer.test.js#全文同期器は、欄や本文への入力を記事の全文に反映し、保存とプレビュー更新の契機にすることができる", "tests/editor/fieldTypeRegistry.test.js#項目の型レジストリは、型の名前から、その型の欄の形を答えることができる", "tests/editor/fieldTypeRegistry.test.js#項目の型レジストリは、ファイルに書いてある文字が、その型の値として読めるかを見分けることができる", "tests/editor/fieldTypeRegistry.test.js#項目の型レジストリは、ファイルに書いてある文字を、その型の欄の値にすることができる", "tests/editor/fieldTypeRegistry.test.js#項目の型レジストリは、欄の値を、ファイルに書く文字にすることができる", "tests/editor/fieldDefinitionReader.test.js#項目定義読み取り器は、記事のパスと項目名から、その項目の定義を答えることができる"] }
+    },
+    {
+      "id": "act-0031",
+      "actor": "作成者",
+      "claim": "値が複数ある項目に、値を1つずつ足し、外し、順番を入れ替えられる",
+      "context": "editor",
+      "witness": { "acceptance": ["tests/acceptance/editor-frontmatter-form.spec.ts#US-04: 値が複数ある項目に、値を1つずつ足し、外し、順番を入れ替える"] },
+      "settled": { "date": "2027-01-02", "project": "editor-frontmatter-form", "devices": ["項目分解器", "項目書き戻し器", "フォーム描画器", "値の並び編集器", "全文同期器"], "unitTests": ["tests/editor/frontmatterFieldSplitter.test.js#項目分解器は、1行の配列でもリストでも、項目の値を値の並びとして読むことができる", "tests/editor/frontmatterFieldWriter.test.js#項目書き戻し器は、書き換えた値の並びを、もとの書き方のまま書き戻すことができる", "tests/editor/frontmatterFormRenderer.test.js#フォーム描画器は、値が複数ある項目を、値1つずつの欄の並びとして出すことができる", "tests/editor/frontmatterFormRenderer.test.js#フォーム描画器は、並びとして読めない値を、型の指定が無い項目と同じ欄で出すことができる", "tests/editor/valueListEditor.test.js#値の並び編集器は、並びの末尾に値を足すことができる", "tests/editor/valueListEditor.test.js#値の並び編集器は、並びから値を外すことができる", "tests/editor/valueListEditor.test.js#値の並び編集器は、並びの中で値の順番を入れ替えることができる", "tests/editor/fullTextSynchronizer.test.js#全文同期器は、値の並びの書き換えを記事の全文に反映することができる"] }
     }
   ]
 }
