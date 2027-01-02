@@ -114,6 +114,12 @@ describe('項目書き戻し器は、書き換えた値の並びを、もとの�
     const composed = rewrite(article, 'photos', values)
     assert.deepStrictEqual(parseFrontmatter(composed).photos, values)
   })
+  it('改行を含む値は、引用符でくるんで1行に書く（サイトを作る側はリストを1行ずつ読むので、そのまま書くと値が切れる）', () => {
+    const values = ['/image/a.webp', 'a\nb', '1行目\r\n- 2行目']
+    const composed = rewrite(article, 'photos', values)
+    assert.ok(composed.includes('  - "a\\nb"\n'))
+    assert.deepStrictEqual(parseFrontmatter(composed).photos, values)
+  })
   it('そのまま書いても同じ値に読まれる値は、引用符でくるまない', () => {
     const composed = rewrite(article, 'photos', ['/image/b c.webp', '日本語 の 値', "it's"])
     assert.ok(composed.includes("photos:\n  - /image/b c.webp\n  - 日本語 の 値\n  - it's\n"))

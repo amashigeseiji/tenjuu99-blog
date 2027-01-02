@@ -34,12 +34,14 @@ const rewriteLine = (field, value) => {
  * リストの値ひとつを、ファイルに書く文字にする。数字は、数字のまま書く。
  * 文字は、そのまま書いても同じ値に読まれるならそのまま、
  * 違う値に読まれる（数字だけ、前後の空白、引用符つき、など）なら引用符でくるむ。
+ * 改行を含む文字は、必ず引用符でくるんで1行に書く（サイトを作る側はリストを1行ずつ読むので、そのまま書くと値が切れる）。
  * @param {string|number} value
  * @returns {string}
  */
 const formatListItem = (value) => {
   if (typeof value === 'number') return String(value)
-  return value !== '' && value === value.trim() && readScalar(value) === value ? value : JSON.stringify(value)
+  const readsAsWritten = value !== '' && value === value.trim() && !/[\r\n]/.test(value) && readScalar(value) === value
+  return readsAsWritten ? value : JSON.stringify(value)
 }
 
 /**

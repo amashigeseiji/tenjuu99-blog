@@ -403,8 +403,14 @@ export function createFrontmatterFormRenderer({ container, doc = document }) {
     const addInput = createInput(field, type, controlOf(type), '', ['', ...definition.options.filter(option => option !== '')])
     addInput.setAttribute('aria-label', `${field.name} に足す値`)
     const list = createValueListEditor({ values, addInput })
-    // 足す欄の値を並びに足す。その型の値として読めない文字は、足さずに欄に残す
-    const commit = () => { if (canRead(type, addInput.value)) list.commit() }
+    // 足す欄の値を並びに足す。値が1つの欄と同じく、ファイルに書く文字に直してから（数字の .5 は 0.5 に）見る。
+    // その型の値として読めない文字は、足さずに欄に残す
+    const commit = () => {
+      const text = toFileText(type, addInput.value)
+      if (!canRead(type, text)) return
+      addInput.value = text
+      list.commit()
+    }
     commitOfAddInput.set(addInput, commit)
     const addRow = create('div', 'frontmatter-field-add')
     addRow.append(addInput, createButton('frontmatter-field-add-button', '+', commit, '足す'))

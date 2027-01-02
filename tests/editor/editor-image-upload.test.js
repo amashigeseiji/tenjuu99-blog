@@ -124,6 +124,25 @@ describe('ドロップレシーバーはテキストエリアへの画像ドロ�
       assert.strictEqual(updated, false)
       assert.deepStrictEqual(orphaned, ['/image/a/photo.png'])
     })
+    it('まとめてドロップした途中で使われなくなっても、先に入った画像は、入った時点で更新に回っている', async () => {
+      const textarea = makeFakeTextarea()
+      textarea.value = ''
+      let active = true
+      const updates = []
+      const upload = async (file) => {
+        // 2枚目の追加を待っているあいだに、入力モードが切り替わる
+        if (file.name === 'second.png') active = false
+        return `/image/a/${file.name}`
+      }
+      const orphaned = []
+      initDropReceiver(textarea, () => 'a.md', () => updates.push({ active, value: textarea.value }), null, upload,
+        { isActive: () => active, onOrphaned: (paths) => orphaned.push(...paths) })
+      await textarea.listeners.drop({ preventDefault: () => {}, dataTransfer: { files: [
+        { type: 'image/png', name: 'first.png' }, { type: 'image/png', name: 'second.png' },
+      ] } })
+      assert.deepStrictEqual(updates, [{ active: true, value: '![](/image/a/first.png)' }])
+      assert.deepStrictEqual(orphaned, ['/image/a/second.png'])
+    })
     it('追加の途中でテキストエリアが使われなくなったら（入力モードの切り替え）、入れずに渡す', async () => {
       const textarea = makeFakeTextarea()
       textarea.value = '本文'

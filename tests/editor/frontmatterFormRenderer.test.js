@@ -177,6 +177,16 @@ describe('フォーム描画器は、項目の型に合った欄を並べるこ�
     click(findAll(container, 'frontmatter-field-add-button')[0])
     assert.deepStrictEqual(told, [[2020, 2021, 2022]])
   })
+  it('数字を並べる項目の足す欄で、サイトを作る側が数字として読めない書き方（.5）を打っても、読める書き方に直して足す', () => {
+    const { container, render } = setup()
+    const [entry] = render(fieldsOf('rates: [1]'), () => ({ ...typed('number'), multiple: true }))
+    const told = []
+    entry.onChange(value => told.push(value))
+    entry.addInput.value = '.5'
+    click(findAll(container, 'frontmatter-field-add-button')[0])
+    assert.deepStrictEqual(told, [[1, 0.5]])
+    assert.strictEqual(entry.addInput.value, '')
+  })
   it('足す欄の文字が、その型の値として読めないときは、足さない', () => {
     const { container, render } = setup()
     const [entry] = render(fieldsOf('days: ["2024-01-15"]'), () => ({ ...typed('date'), multiple: true }))

@@ -40,7 +40,7 @@ export const addImagesInOrder = async (files, mdFile, upload, onAdded) => {
  * （開いた先の記事に画像が入って、そのまま自動保存されるのを防ぐ）。画像の置き場は、ドロップしたときの記事のもの。
  * @param {HTMLTextAreaElement} textarea
  * @param {() => string} getMdFile
- * @param {() => void} onUpdate 挿入後のプレビュー更新
+ * @param {() => void} onUpdate 挿入後の更新（プレビュー更新、全文への反映）。画像を1枚入れるたびに呼ぶ
  * @param {() => void} [cancelPendingDebounce] ドロップ時に保留中の自動更新を取り消す
  * @param {typeof uploadImage} [upload]
  * @param {{ isActive?: () => boolean, onOrphaned?: (paths: string[]) => void }} [options]
@@ -54,7 +54,6 @@ export const initDropReceiver = (textarea, getMdFile, onUpdate, cancelPendingDeb
   textarea.addEventListener('drop', async (e) => {
     e.preventDefault()
     if (cancelPendingDebounce) cancelPendingDebounce()
-    let inserted = false
     // 追加の途中で別の記事に切り替わっても、置き場はドロップしたときの記事のものにする
     const mdFile = getMdFile()
     /** @type {string[]} */
@@ -69,9 +68,10 @@ export const initDropReceiver = (textarea, getMdFile, onUpdate, cancelPendingDeb
       const next = insertImageMarkdown(content, start, markdownUrl)
       textarea.value = next
       textarea.selectionStart = textarea.selectionEnd = start + (next.length - content.length)
-      inserted = true
+      // 1枚入れるたびに更新に回す。まとめて最後に回すと、残りの追加を待つあいだに入力モードが
+      // 切り替わったとき、先に入った画像が全文に届かないまま失われる
+      if (onUpdate) onUpdate()
     })
-    if (inserted && onUpdate) onUpdate()
     if (orphaned.length > 0) onOrphaned(orphaned)
   })
 }
