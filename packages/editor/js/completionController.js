@@ -91,7 +91,8 @@ export function createCompletionController({ textarea, window: completionWindow,
     if (!stillSameNotation || !candidate) return close()
     const rewrite = {
       from: current.from,
-      to: textarea.selectionStart,
+      // 置き換える範囲の終わりは、文脈が決めていればそれに従う（項目の欄は欄の末尾まで）。本文はカーソルまで
+      to: current.to ?? textarea.selectionStart,
       insert: targets[current.target].notation(candidate),
     }
     close()
@@ -138,7 +139,7 @@ export function createCompletionController({ textarea, window: completionWindow,
  * @test tests/editor/completionController.test.js
  * 項目の欄で #補完 を進められるようにする。欄の #項目の型 が決める #補完対象 （使い手が名前で渡す）が、その欄で働く。
  * 欄の中身（カーソルの手前まで）の全体が絞り込みの文字になり、決めた候補は、
- * 記法ではなく欄に入れる値（補完対象の fieldValue）として、欄の中身と置き換わる。
+ * 記法ではなく欄に入れる値（補完対象の fieldValue）として、欄の中身とまるごと置き換わる（カーソルの後ろの文字も残さない）。
  * 欄が空のあいだは補完ウィンドウを出さない。渡された名前の補完対象が無い欄、欄に入れる値を持たない補完対象の欄では働かない。
  * onPicked を渡すと、決めた候補が欄に入ったあとに呼ぶ（値の並びの足す欄が、入った値を並びに足すため）。
  * @param {{ window: ReturnType<typeof import('./completionWindow.js').createCompletionWindow>,

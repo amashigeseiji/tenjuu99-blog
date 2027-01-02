@@ -60,6 +60,26 @@ const isCalendarDate = (text) => {
 }
 
 /**
+ * 数字用の欄の値を、ファイルに書く文字にする。
+ * サイトを作る側が数字として読める書き方（1.0、1e5 など）は、打ったとおりに書く。
+ * 数字用の欄では打てるが、サイトを作る側では数字として読めない書き方（01、.5 など）は、読める書き方に直す。
+ * 空と、数字でない文字は、そのまま書く。
+ * @param {string|boolean} value
+ * @returns {string}
+ */
+const numberToFileText = (value) => {
+  const text = String(value).trim()
+  if (text === '') return text
+  try {
+    if (typeof JSON.parse(text) === 'number') return text
+  } catch (e) {
+    // サイトを作る側では数字として読めない書き方。下で直す
+  }
+  const number = Number(text)
+  return Number.isFinite(number) ? String(number) : text
+}
+
+/**
  * 用意されている型。型を足すときは、ここに1件足す。
  * @type {Record<string, FieldTypeRule>}
  */
@@ -72,6 +92,7 @@ const FIELD_TYPES = {
     // 数字用の欄で打てる書き方（小数、指数）を読む。サイトを作る側でも数字として読まれる書き方に限る
     canRead: (text) => /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(text),
     toFieldValue: (text) => text.trim(),
+    toFileText: numberToFileText,
     isListValue: (value) => typeof value === 'number',
     toListValue: (text) => Number(text),
   },

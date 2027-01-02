@@ -35,13 +35,19 @@ export const addImagesInOrder = async (files, mdFile, upload, onAdded) => {
  * @test tests/editor/auto-preview.test.js
  * テキストエリアへの画像ドロップを受け付け、#画像アップローダー で送信した結果の
  * Markdown 参照を #Markdown挿入器 でカーソル位置に挿入する。
+ * 追加の途中でテキストエリアの相手が変わったとき（別の記事を開いた、入力モードを切り替えた）は、
+ * 画像を入れず、行き場の無くなった画像の Markdown 参照 URL を onOrphaned に渡す
+ * （開いた先の記事に画像が入って、そのまま自動保存されるのを防ぐ）。画像の置き場は、ドロップしたときの記事のもの。
  * @param {HTMLTextAreaElement} textarea
  * @param {() => string} getMdFile
  * @param {() => void} onUpdate 挿入後のプレビュー更新
  * @param {() => void} [cancelPendingDebounce] ドロップ時に保留中の自動更新を取り消す
  * @param {typeof uploadImage} [upload]
+ * @param {{ isActive?: () => boolean, onOrphaned?: (paths: string[]) => void }} [options]
+ *   isActive は、テキストエリアがいまも書き換えを受けられるか（出ている入力モードのものか）を答えるもの
  */
-export const initDropReceiver = (textarea, getMdFile, onUpdate, cancelPendingDebounce, upload = uploadImage) => {
+export const initDropReceiver = (textarea, getMdFile, onUpdate, cancelPendingDebounce, upload = uploadImage, options = {}) => {
+  const { isActive = () => true, onOrphaned = () => {} } = options
   textarea.addEventListener('dragover', (e) => {
     e.preventDefault()
   })
@@ -49,7 +55,15 @@ export const initDropReceiver = (textarea, getMdFile, onUpdate, cancelPendingDeb
     e.preventDefault()
     if (cancelPendingDebounce) cancelPendingDebounce()
     let inserted = false
-    await addImagesInOrder(imageFilesOf(e), getMdFile(), upload, (markdownUrl) => {
+    // 追加の途中で別の記事に切り替わっても、置き場はドロップしたときの記事のものにする
+    const mdFile = getMdFile()
+    /** @type {string[]} */
+    const orphaned = []
+    await addImagesInOrder(imageFilesOf(e), mdFile, upload, (markdownUrl) => {
+      if (getMdFile() !== mdFile || !isActive()) {
+        orphaned.push(markdownUrl)
+        return
+      }
       const start = textarea.selectionStart
       const content = textarea.value
       const next = insertImageMarkdown(content, start, markdownUrl)
@@ -58,6 +72,7 @@ export const initDropReceiver = (textarea, getMdFile, onUpdate, cancelPendingDeb
       inserted = true
     })
     if (inserted && onUpdate) onUpdate()
+    if (orphaned.length > 0) onOrphaned(orphaned)
   })
 }
 

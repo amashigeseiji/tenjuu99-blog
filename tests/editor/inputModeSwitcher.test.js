@@ -59,6 +59,12 @@ describe('入力モード切り替え器は、書きかけの内容を保った�
     assert.strictEqual(fullTextarea.hidden, false)
     assert.ok(state.stopped > 0)
   })
+  it('テキストエリアモードに戻すと、項目の欄を片づける（隠れた欄の打ちかけが、公開の送信を止めないように）', () => {
+    const { buttons, state, click } = setup()
+    click(buttons.form)
+    click(buttons.textarea)
+    assert.deepStrictEqual(state.rendered, [])
+  })
   it('切り替えた入力モードを覚えさせ、いまのモードを切り替えのボタンに示す', () => {
     const { buttons, state, click } = setup()
     click(buttons.form)

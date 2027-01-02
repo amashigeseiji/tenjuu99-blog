@@ -67,7 +67,7 @@ const bootstrap = async () => {
   const renderPreview = createPreviewRenderer(previewEl)
   const setFeedback = (message) => { if (feedbackEl) feedbackEl.textContent = message }
   /** 入力モード切り替え器。配線が済むまでは、出しなおすものが無い */
-  let inputMode = { refresh: () => {} }
+  let inputMode = { refresh: () => {}, mode: () => 'textarea' }
   /** いまの内容をすぐ保存する。自動保存の配線が済むまでは、保存するものが無い */
   let saveNow = async () => true
   // テンプレートの置き場に届かなかったときだけ、その旨と理由を示す（待たない: 書き始める妨げにしない）
@@ -416,7 +416,14 @@ const bootstrap = async () => {
     debouncedSave.cancel()
     return autoSave()
   }
-  initDropReceiver(textarea, () => inputFileName.value, updatePreview, () => debouncedUpdate.cancel())
+  /** 追加の途中で記事や入力モードが切り替わり、本文に入れなかった画像を知らせる */
+  const notifyOrphanedBodyImages = (paths) => {
+    if (inputModeNotice) inputModeNotice.textContent = `画像をサイトに追加しましたが、追加のあいだに記事か入力モードが切り替わったので、本文には入れていません: ${paths.join('、')}`
+  }
+  initDropReceiver(textarea, () => inputFileName.value, updatePreview, () => debouncedUpdate.cancel(), undefined, {
+    isActive: () => inputMode.mode() === 'textarea',
+    onOrphaned: notifyOrphanedBodyImages,
+  })
 
   // 記法への応答: 補完を先に配線する。補完ウィンドウが出ているあいだの改行は「候補を決める」操作で、
   // 続きの用意（記法応答器）は、補完が引き受けなかった改行にだけ応じる。
@@ -444,7 +451,10 @@ const bootstrap = async () => {
     bodyTextarea,
     onSynced: () => { debouncedSave(); debouncedUpdate() },
   })
-  initDropReceiver(bodyTextarea, () => inputFileName.value, () => fullTextSynchronizer.sync(), () => debouncedUpdate.cancel())
+  initDropReceiver(bodyTextarea, () => inputFileName.value, () => fullTextSynchronizer.sync(), () => debouncedUpdate.cancel(), undefined, {
+    isActive: () => inputMode.mode() === 'form',
+    onOrphaned: notifyOrphanedBodyImages,
+  })
   const renderForm = createFrontmatterFormRenderer({ container: document.querySelector('#frontmatterForm') })
   // 項目の欄の補完: ウィンドウは欄どうしで分け合い、打っている欄のすぐ下に出す
   const attachFieldCompletion = createFieldCompletion({

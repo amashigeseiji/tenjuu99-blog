@@ -98,6 +98,20 @@ describe('項目の型レジストリは、欄の値を、ファイルに書く�
     assert.strictEqual(toFileText('number', '2021'), '2021')
     assert.strictEqual(toFileText('date', '2024-02-01'), '2024-02-01')
   })
+  it('数字の型は、サイトを作る側が数字として読めない書き方（01、.5、+3）を、読める書き方に直して書く', () => {
+    assert.strictEqual(toFileText('number', '01'), '1')
+    assert.strictEqual(toFileText('number', '.5'), '0.5')
+    assert.strictEqual(toFileText('number', '-.5'), '-0.5')
+    assert.strictEqual(toFileText('number', '+3'), '3')
+    assert.strictEqual(toFileText('number', '5.'), '5')
+  })
+  it('数字の型は、サイトを作る側が数字として読める書き方と、空と、数字でない文字は、打ったとおりに書く', () => {
+    assert.strictEqual(toFileText('number', '1.0'), '1.0')
+    assert.strictEqual(toFileText('number', '1e5'), '1e5')
+    assert.strictEqual(toFileText('number', '-12.50'), '-12.50')
+    assert.strictEqual(toFileText('number', ''), '')
+    assert.strictEqual(toFileText('number', 'abc'), 'abc')
+  })
 
   it('真偽は、チェックありなら true、チェックなしなら false', () => {
     assert.strictEqual(toFileText('boolean', true), 'true')

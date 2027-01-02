@@ -316,6 +316,16 @@ describe('補完コントローラーは、項目の欄での打鍵に合わせ�
     assert.strictEqual(cover.input.value, '/image/sunset.png')
     assert.strictEqual(win.isOpen(), false)
   })
+  it('カーソルが欄の途中にあるときに決めても、カーソルの後ろの文字を残さず、欄の中身がまるごと置き換わる', async () => {
+    const { field } = setupFields()
+    const cover = field('image')
+    cover.input.value = 'sun.png'
+    cover.input.selectionStart = cover.input.selectionEnd = 3
+    cover.input.dispatchEvent(Object.assign(new Event('input'), { isComposing: false }))
+    await tick()
+    cover.press('Enter')
+    assert.strictEqual(cover.input.value, '/image/sunset.png')
+  })
   it('欄が空のときは、補完ウィンドウを出さない', async () => {
     const { win, field } = setupFields()
     const cover = field('image')

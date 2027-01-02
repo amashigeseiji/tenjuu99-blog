@@ -42,10 +42,10 @@ describe('補完文脈検出器 は カーソルの手前の本文から、ど�
 
 describe('補完文脈検出器 は 項目の欄で、欄の中身を絞り込みの文字として読み取ることができる', () => {
   it('欄の先頭からカーソルの手前までが絞り込みの文字になり、欄の先頭から置き換わる', () => {
-    assert.deepStrictEqual(detectFieldCompletionContext('image', 'book/cov', 8), { target: 'image', query: 'book/cov', from: 0 })
+    assert.deepStrictEqual(detectFieldCompletionContext('image', 'book/cov', 8), { target: 'image', query: 'book/cov', from: 0, to: 8 })
   })
-  it('カーソルが途中にあれば、カーソルの手前までを絞り込みの文字にする', () => {
-    assert.deepStrictEqual(detectFieldCompletionContext('image', 'book/cover.png', 4), { target: 'image', query: 'book', from: 0 })
+  it('カーソルが途中にあれば、カーソルの手前までを絞り込みの文字にし、置き換えるのは欄の末尾までにする', () => {
+    assert.deepStrictEqual(detectFieldCompletionContext('image', 'book/cover.png', 4), { target: 'image', query: 'book', from: 0, to: 14 })
   })
   it('欄が空、またはカーソルが先頭にあるあいだは、補完の文脈としない', () => {
     assert.strictEqual(detectFieldCompletionContext('image', '', 0), null)
