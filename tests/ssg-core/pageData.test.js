@@ -519,3 +519,46 @@ describe('config. で始まる値は、設定のキーを指すときだけ設�
     assert.strictEqual(globalThis[globalKey], undefined)
   })
 })
+
+describe('シングルクォートは、値の先頭と末尾の両方にあるときだけ1組外れる', () => {
+  /**
+   * フロントマターの中身だけを渡して値を取り出す
+   * @param {string} body - 区切りを除いたフロントマターの中身
+   * @returns {Object<string, unknown>} フィールドの値
+   */
+  const values = (body) => parseFrontmatter(`---\n${body}\n---\n# 本文`)
+  const cases = [
+    ["amash'i'ge", "amash'i'ge"],
+    ["'amashige'", 'amashige'],
+    ["'it's'", "it's"],
+    ["'90s の音楽", "'90s の音楽"],
+    ["90s の音楽'", "90s の音楽'"],
+    ["'a' and 'b'", "a' and 'b"],
+    ["'123'", '123'],
+    ["'true'", 'true'],
+    ["''", ''],
+    ["'", "'"],
+  ]
+
+  for (const [written, expected] of cases) {
+    it(`通常の値 ${written} は ${JSON.stringify(expected)} になる`, () => {
+      const result = values(`title: ${written}\nurl: /x`)
+      assert.strictEqual(result.title, expected)
+      assert.strictEqual(result.url, '/x')
+    })
+    it(`リスト項目 ${written} は ${JSON.stringify(expected)} になる`, () => {
+      const result = values(`tags:\n  - ${written}\n  - last\nurl: /x`)
+      assert.deepStrictEqual(result.tags, [expected, 'last'])
+      assert.strictEqual(result.url, '/x')
+    })
+  }
+  it('シングルクォートで始まる値は複数行の開始にならない', () => {
+    const result = values("description: 'abc\ntitle: T'\nurl: /x")
+    assert.strictEqual(result.description, "'abc")
+    assert.strictEqual(result.title, "T'")
+    assert.strictEqual(result.url, '/x')
+  })
+  it('シングルクォートで囲んだ config.<キー> は設定値に置き換わらない', () => {
+    assert.strictEqual(values("title: 'config.site_name'").title, 'config.site_name')
+  })
+})
