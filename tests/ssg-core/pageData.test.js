@@ -657,3 +657,22 @@ describe('複数行に分けて書いた JSON の配列・オブジェクトを�
     assert.strictEqual(result.title, 'T')
   })
 })
+
+describe('複数行文字列は、行末がバックスラッシュでも改行を保つ', () => {
+  it('行末のバックスラッシュと改行は、バックスラッシュと改行のまま残る', () => {
+    const result = parseFrontmatter('---\ndescription: "a\\\nb"\ntitle: T\n---\n# 本文')
+
+    assert.strictEqual(result.description, 'a\\\nb')
+    assert.strictEqual(result.title, 'T')
+  })
+  it('行の途中のエスケープは、今までどおり解釈される', () => {
+    const result = parseFrontmatter('---\ndescription: "a\\tb\nc \\"d\\""\n---\n# 本文')
+
+    assert.strictEqual(result.description, 'a\tb\nc "d"')
+  })
+  it('行末が \\\\（エスケープされたバックスラッシュ）なら、バックスラッシュ1つと改行になる', () => {
+    const result = parseFrontmatter('---\ndescription: "a\\\\\nb"\n---\n# 本文')
+
+    assert.strictEqual(result.description, 'a\\\nb')
+  })
+})
