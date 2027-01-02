@@ -13,6 +13,79 @@
   },
   "frontmatter_templates": [
     {
+      "path_prefix": "acceptance-frontmatter-form/",
+      "fields": {
+        "title": "",
+        "cover": {
+          "type": "image"
+        },
+        "images": {
+          "type": "image",
+          "multiple": true,
+          "default": ""
+        },
+        "tags": {
+          "multiple": true
+        },
+        "category": {
+          "type": "category"
+        },
+        "language": {
+          "default": "ja"
+        }
+      }
+    },
+    {
+      "path_prefix": "acceptance-frontmatter-form/typed/",
+      "fields": {
+        "title": "",
+        "published_year": {
+          "type": "number"
+        },
+        "stock": {
+          "type": "boolean",
+          "default": true
+        },
+        "published": {
+          "type": "date"
+        },
+        "rating": {
+          "type": "datee"
+        },
+        "years": {
+          "type": "number",
+          "multiple": true
+        }
+      }
+    },
+    {
+      "path_prefix": "acceptance-frontmatter-form/select/",
+      "fields": {
+        "title": "",
+        "template": {
+          "type": "select",
+          "options": ["default.html", "csstest.html"]
+        },
+        "colors": {
+          "type": "select",
+          "multiple": true,
+          "options": ["red", "green", "blue"]
+        },
+        "layout": {
+          "type": "select",
+          "options": ["", "wide", "narrow"]
+        }
+      }
+    },
+    {
+      "path_prefix": "acceptance-frontmatter-form/legacy/",
+      "fields": {
+        "title": "",
+        "price": "0",
+        "language": "ja"
+      }
+    },
+    {
       "path_prefix": "book/",
       "fields": {
         "title": "",
@@ -21,11 +94,27 @@
         "publisher": "",
         "isbn": "",
         "language": "ja",
-        "in_stock": "true"
+        "in_stock": "true",
+        "cover": {
+          "type": "image"
+        },
+        "images": {
+          "type": "image",
+          "multiple": true,
+          "default": ""
+        },
+        "category": {
+          "type": "category"
+        }
       }
     }
   ],
   "categories": [
+    {
+      "name": "acceptance-frontmatter-form",
+      "path_filter": "acceptance-frontmatter-form/",
+      "auto_generate": false
+    },
     {
       "name": "books",
       "url_prefix": "",

@@ -46,3 +46,18 @@ describe('画像補完対象 は 選ばれた補完候補から、本文に入�
     )
   })
 })
+
+describe('画像補完対象は、選ばれた補完候補から、欄に入れる画像のパスを答えることができる', () => {
+  it('選ばれた画像のパスを、記法にせずそのまま答える', async () => {
+    const target = createImageCompletionTarget({ load: async () => images })
+    const [candidate] = await target.candidates('shiba')
+    assert.strictEqual(target.fieldValue(candidate), '/image/shiba-inu.jpeg')
+  })
+  it('空白や括弧を含む名前の画像でも、パスを直さずに答える', () => {
+    const target = createImageCompletionTarget({ load: async () => [] })
+    assert.strictEqual(
+      target.fieldValue({ label: 'post/my photo (1).png', value: '/image/post/my photo (1).png' }),
+      '/image/post/my photo (1).png'
+    )
+  })
+})

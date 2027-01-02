@@ -784,12 +784,12 @@
       "en": "FrontmatterTemplate",
       "context": "editor",
       "domain": "solution",
-      "definition": "特定の #ディレクトリ 配下に新規ページを作るとき、エディタのテキストエリアにあらかじめ挿入される #フロントマター の雛形。変数名とデフォルト値のペアで構成される。",
+      "definition": "特定の #ディレクトリ 配下のページについて、 #項目の定義 を項目ごとに並べたもの。新規ページを作るとき、定義の既定値からエディタのテキストエリアにあらかじめ挿入される #フロントマター の雛形になる。既存の記事を開くときは、項目の欄の形を決める。",
       "relations": [
         { "type": "references", "target": "ディレクトリ" },
-        { "type": "references", "target": "フロントマター", "context": "ssg-core" }
-      ],
-      "src": null
+        { "type": "references", "target": "フロントマター", "context": "ssg-core" },
+        { "type": "contains", "target": "項目の定義" }
+      ]
     },
     {
       "name": "テンプレート設定",
@@ -837,7 +837,7 @@
         { "type": "references", "target": "テンプレート設定" },
         { "type": "references", "target": "テンプレートマッチャー" }
       ],
-      "src": "packages/editor/js/editor.js"
+      "src": "packages/editor/js/templateResolver.js"
     },
     {
       "name": "テンプレートインジェクター",
@@ -855,12 +855,14 @@
       "en": "DropReceiver",
       "context": "editor",
       "domain": "solution",
-      "definition": "テキストエリア上のドロップ操作から画像ファイルを取り出す装置。",
+      "definition": "テキストエリア、または画像の型の項目の欄の上のドロップ操作から、画像ファイルを取り出す装置。項目の欄では、サイトに追加された画像のパスを欄に入れる（ #値が複数ある項目 では、並びの末尾に足す）。",
       "relations": [
         { "type": "references", "target": "インライン画像挿入", "note": "インライン画像挿入の起点" },
-        { "type": "references", "target": "画像アップローダー", "note": "取り出した画像ファイルを渡す" }
+        { "type": "references", "target": "画像アップローダー", "note": "取り出した画像ファイルを渡す" },
+        { "type": "references", "target": "値の並び編集器", "note": "並びに足す" },
+        { "type": "references", "target": "フォーム描画器", "note": "ドロップできる欄を受け取る" }
       ],
-      "src": "packages/editor/js/editor.js"
+      "src": "packages/editor/js/dropReceiver.js"
     },
     {
       "name": "画像アップローダー",
@@ -873,7 +875,7 @@
         { "type": "references", "target": "アップロードエンドポイント", "note": "通信する" },
         { "type": "references", "target": "Markdown挿入器", "note": "受け取った画像パスを渡す" }
       ],
-      "src": "packages/editor/js/editor.js"
+      "src": "packages/editor/js/imageUploader.js"
     },
     {
       "name": "アップロードエンドポイント",
@@ -1024,7 +1026,7 @@
         { "type": "references", "target": "ドロップレシーバー", "note": "ドロップレシーバーの拡張" },
         { "type": "references", "target": "リアルタイムプレビュー更新", "note": "即時トリガー経路を担う" }
       ],
-      "src": "packages/editor/js/editor.js"
+      "src": "packages/editor/js/dropReceiver.js"
     },
     {
       "name": "公開ハンドラー",
@@ -1153,7 +1155,7 @@
         { "type": "references", "target": "アップロードエンドポイント", "note": "画像追加の確定時に呼び出す" },
         { "type": "references", "target": "画像ライブラリ", "note": "画像の追加導線を提供する" }
       ],
-      "src": "packages/editor/js/editor.js"
+      "src": "packages/editor/js/newFileCreationUI.js"
     },
     {
       "name": "カテゴリー",
@@ -1594,7 +1596,7 @@
       "domain": "solution",
       "definition": "メッセージと2つ以上の選択肢を提示し、作成者が選んだ選択肢の値を返す確認ダイアログ。ネイティブの確認ダイアログが使えない環境でも同じ見た目で動作する。特定のコンテキストに属さない独立した原始装置で、他の概念との関係を持たない。",
       "relations": [],
-      "src": "packages/editor/js/editor.js"
+      "src": "packages/editor/js/confirmDialog.js"
     },
     {
       "name": "表示対象",
@@ -1981,14 +1983,14 @@
       "en": "Completion",
       "context": "editor",
       "domain": "application",
-      "definition": "本文で記法を打ち始めると #補完ウィンドウ が出て、 #補完候補 からひとつ選ぶと記法が完成すること。選ばずに打ち続ければ、打った文字がそのまま本文に入る。何を補完するかは #補完対象 が決める。 #記法への応答 の形のひとつ。",
+      "definition": "本文で記法を打ち始めたとき、または補完の働く #項目の型 の項目の欄で打ち始めたときに #補完ウィンドウ が出て、 #補完候補 からひとつ選ぶと、本文では記法が、欄では値が完成すること。選ばずに打ち続ければ、打った文字がそのまま入る。何を補完するかは #補完対象 が決める。本文での補完は #記法への応答 の形のひとつ。",
       "relations": [
-        { "type": "belongs_to", "target": "記法への応答", "note": "その形のひとつ" },
+        { "type": "belongs_to", "target": "記法への応答", "note": "本文での補完は、その形のひとつ" },
         { "type": "references", "target": "補完ウィンドウ", "note": "補完の入口" },
-        { "type": "contains", "target": "補完候補", "note": "" },
-        { "type": "references", "target": "補完対象", "note": "何を補完するかを決める" }
-      ],
-      "src": null
+        { "type": "contains", "target": "補完候補" },
+        { "type": "references", "target": "補完対象", "note": "何を補完するかを決める" },
+        { "type": "references", "target": "項目の型", "note": "項目の欄で補完が働くかを決める" }
+      ]
     },
     {
       "name": "補完候補",
@@ -2007,14 +2009,16 @@
       "en": "CompletionTarget",
       "context": "editor",
       "domain": "application",
-      "definition": "何を補完するかの種類。いまは画像（サイトに既にある画像）と記事（サイト内の別の記事）の2つ。対象ごとに、 #補完候補 の出どころ、絞り込み方、選んだとき本文に入る記法が決まる。画像の補完は、新しい画像を持ち込む #インライン画像挿入 とは別の行為である。",
+      "definition": "何を補完するかの種類。画像（サイトに既にある画像）・記事（サイト内の別の記事）・カテゴリーの3つ。対象ごとに、 #補完候補 の出どころ、絞り込み方、選んだときに入るものが決まる。画像は、本文では記法として、項目の欄ではパスのまま入る。カテゴリーは、その記事が属する #カテゴリーシステム で既に使われている #カテゴリーパス を、階層をつないだ1行として挙げる。画像の補完は、新しい画像を持ち込む #インライン画像挿入 とは別の行為である。",
       "relations": [
         { "type": "references", "target": "補完候補", "note": "対象ごとに出どころと絞り込み方が決まる" },
         { "type": "references", "target": "画像ライブラリ", "note": "画像の出どころ" },
         { "type": "references", "target": "ページ", "context": "ssg-core", "note": "記事の出どころ" },
-        { "type": "references", "target": "インライン画像挿入", "note": "新しい画像を持ち込む側。画像の補完とは区別される" }
-      ],
-      "src": null
+        { "type": "references", "target": "インライン画像挿入", "note": "新しい画像を持ち込む側。画像の補完とは区別される" },
+        { "type": "references", "target": "カテゴリーパス", "context": "category", "note": "カテゴリーの補完候補になる" },
+        { "type": "references", "target": "カテゴリーシステム", "context": "category", "note": "カテゴリーの補完候補の範囲を決める" },
+        { "type": "references", "target": "項目の型", "note": "項目の欄でどの補完対象が働くかを決める" }
+      ]
     },
     {
       "name": "補完ウィンドウ",
@@ -2072,13 +2076,14 @@
       "en": "CompletionController",
       "context": "editor",
       "domain": "solution",
-      "definition": "本文の打鍵に合わせて #補完 を進める装置。 #補完文脈検出器 の読み取りに従って #補完ウィンドウ を出し、 #補完対象 に候補を絞り込ませ、選ばれた候補の記法を #本文書き換え器 で本文に入れる。合う候補が無くなるか、補完の文脈を外れると閉じる。",
+      "definition": "本文または項目の欄（ #フロントマターフォーム ）の打鍵に合わせて #補完 を進める装置。補完の文脈の読み取りに従って #補完ウィンドウ を出し、 #補完対象 に候補を絞り込ませ、選ばれた候補を #本文書き換え器 で打っている場所に入れる。本文では #補完文脈検出器 が文脈を読み、項目の欄では欄の中身全体が絞り込みの文字になる。合う候補が無くなるか、補完の文脈を外れると閉じる。",
       "relations": [
         { "type": "references", "target": "補完", "note": "実現する" },
         { "type": "references", "target": "補完文脈検出器", "note": "" },
         { "type": "references", "target": "補完ウィンドウ", "note": "" },
         { "type": "references", "target": "補完対象", "note": "" },
-        { "type": "references", "target": "本文書き換え器", "note": "" }
+        { "type": "references", "target": "本文書き換え器", "note": "" },
+        { "type": "references", "target": "フロントマターフォーム", "note": "項目の欄でも働く" }
       ],
       "src": "packages/editor/js/completionController.js"
     },
@@ -2099,12 +2104,13 @@
       "en": "ImageCompletionTarget",
       "context": "editor",
       "domain": "solution",
-      "definition": "#補完対象 のうち画像を担う装置。サイトにある画像を #補完候補 として挙げ、打った文字で絞り込み、選ばれた候補から画像の記法を組み立てる。候補の出どころは #画像候補エンドポイント 。",
+      "definition": "#補完対象 のうち画像を担う装置。サイトにある画像を #補完候補 として挙げ、打った文字で絞り込む。選ばれた候補から、本文には画像の記法を、項目の欄には画像のパスをそのまま組み立てる。候補の出どころは #画像候補エンドポイント 。",
       "relations": [
         { "type": "belongs_to", "target": "補完対象", "note": "その1種類" },
         { "type": "references", "target": "補完候補", "note": "" },
         { "type": "references", "target": "画像候補エンドポイント", "note": "出どころ" },
-        { "type": "references", "target": "本文画像参照", "note": "組み立てた結果" }
+        { "type": "references", "target": "本文画像参照", "note": "本文に組み立てた結果" },
+        { "type": "references", "target": "フロントマター画像参照", "note": "項目の欄に組み立てた結果" }
       ],
       "src": "packages/editor/js/imageCompletionTarget.js"
     },
@@ -2161,6 +2167,253 @@
         { "type": "references", "target": "本文画像参照", "note": "宛先として書かれる先" }
       ],
       "src": "packages/editor/js/destinationEncoder.js"
+    },
+    {
+      "name": "入力モード",
+      "en": "InputMode",
+      "context": "editor",
+      "domain": "application",
+      "definition": "記事を書く画面の形。「テキストエリアモード」と「フォームモード」の2つがあり、作成者が切り替える。テキストエリアモードでは #フロントマター から本文までを1つのテキストエリアに書く。フォームモードでは #フロントマターフォーム が出る。切り替えても書きかけの内容は失われない。エディタは最後に使った入力モードで開く。 #保存 ・ #プレビュー ・ #公開する は、どちらの入力モードでも同じに働く。",
+      "relations": [
+        { "type": "contains", "target": "フロントマターフォーム", "note": "フォームモードのときに出る" },
+        { "type": "references", "target": "フロントマター", "context": "ssg-core", "note": "" },
+        { "type": "references", "target": "保存", "note": "どちらの入力モードでも同じに働く" },
+        { "type": "references", "target": "プレビュー", "note": "どちらの入力モードでも同じに働く" },
+        { "type": "references", "target": "公開する", "note": "どちらの入力モードでも同じに働く" }
+      ],
+      "affordances": [
+        "切り替える"
+      ]
+    },
+    {
+      "name": "フロントマターフォーム",
+      "en": "FrontmatterForm",
+      "context": "editor",
+      "domain": "application",
+      "definition": "#入力モード がフォームモードのときに出る、 #フロントマター の項目をひとつずつ名前と値の欄（項目の欄）として並べたもの。サイトの設定に無い項目も並ぶ。本文は、本文だけのテキストエリアに書く。触っていない項目は、ファイル上の書き方が変わらない。`---` の閉じ忘れなどで項目に分けられないフロントマターのときは出せず、入力モードはテキストエリアモードのままになり、その旨が作成者に示される。項目の欄の形は #項目の型 が決める。 #値が複数ある項目 は、値1つずつの欄が並ぶ。",
+      "relations": [
+        { "type": "belongs_to", "target": "入力モード", "note": "フォームモードのときに出る" },
+        { "type": "references", "target": "フロントマター", "context": "ssg-core", "note": "項目に分けて並べる相手" },
+        { "type": "references", "target": "項目の型", "note": "欄の形を決める" },
+        { "type": "references", "target": "値が複数ある項目", "note": "値1つずつの欄が並ぶ" }
+      ]
+    },
+    {
+      "name": "項目の型",
+      "en": "FieldType",
+      "context": "editor",
+      "domain": "application",
+      "definition": "#フロントマター の項目の値1つが、どんな形かを表すもの。型が項目の欄（ #フロントマターフォーム ）の形を決める。いまあるのは文字列（指定なし）・画像・数字・真偽・日付・カテゴリー・選択。数字は数字用の欄、真偽はチェックボックス、日付は日付用の欄になる。画像の型の欄では、画像が見え、 #補完 が働く（補完は型の働きの一つ）。カテゴリーの型の欄は、階層をつないだ1行の欄になり、補完が働く。ファイルには階層の並びとして書かれる。選択の型の欄は、 #選択肢 から選ぶ欄になる。書いてある値がその型として読めないときは、文字列と同じ欄になる。選択の型では、選択肢に無い値が書いてあっても選ぶ欄のままで、書いてある値が、選択肢に無い値と分かる形で並ぶ。どの項目がどの型かは、 #テンプレート制作者 が #項目の定義 に書く。",
+      "relations": [
+        { "type": "references", "target": "項目の定義", "note": "型が書かれる場所" },
+        { "type": "references", "target": "フロントマターフォーム", "note": "欄の形を決める" },
+        { "type": "references", "target": "補完対象", "note": "型が、その欄で働く補完対象を決める" },
+        { "type": "references", "target": "補完", "note": "型の働きの一つ" },
+        { "type": "references", "target": "テンプレート制作者", "context": "ssg-core", "note": "型を決める人" },
+        { "type": "references", "target": "カテゴリーパス", "context": "category", "note": "カテゴリーの型の値" },
+        { "type": "references", "target": "選択肢", "note": "選択の型の欄に並ぶ値" }
+      ],
+      "src": null
+    },
+    {
+      "name": "項目の定義",
+      "en": "FieldDefinition",
+      "context": "editor",
+      "domain": "application",
+      "definition": "ある項目について、 #項目の型 ・値が複数あるかどうか（ #値が複数ある項目 ）・既定値・ #選択肢 を、項目名の下にまとめて書いたもの。 #フロントマターテンプレート の中に書く。既定値だけを書いた今までの書き方は、型の指定が無い定義として読まれる。新規作成にも、既存の記事を開くときにも効く。書くのは #テンプレート制作者 。",
+      "relations": [
+        { "type": "belongs_to", "target": "フロントマターテンプレート", "note": "置き場" },
+        { "type": "references", "target": "項目の型" },
+        { "type": "references", "target": "値が複数ある項目" },
+        { "type": "references", "target": "選択肢", "note": "選択の型の項目に書く" },
+        { "type": "references", "target": "テンプレート制作者", "context": "ssg-core", "note": "書く人" }
+      ],
+      "src": null
+    },
+    {
+      "name": "値が複数ある項目",
+      "en": "MultiValueField",
+      "context": "editor",
+      "domain": "application",
+      "definition": "値を何個も並べる項目。 #項目の定義 で決まる。 #フロントマターフォーム では値1つずつの欄が並び、値を足す・外す・順番を入れ替えることができる。ファイル上の書き方が1行の配列でもリストでも同じに扱い、書き換えてももとの書き方を保つ。並ぶ値1つずつの形は #項目の型 が決める。",
+      "relations": [
+        { "type": "references", "target": "項目の定義", "note": "値が複数あるかどうかを決める" },
+        { "type": "references", "target": "項目の型", "note": "並ぶ値1つずつの形" },
+        { "type": "references", "target": "フロントマターフォーム", "note": "値1つずつの欄が並ぶ" }
+      ],
+      "affordances": [
+        "足す",
+        "外す",
+        "順番を入れ替える"
+      ],
+      "src": null
+    },
+    {
+      "name": "項目分解器",
+      "en": "FrontmatterFieldSplitter",
+      "context": "editor",
+      "domain": "solution",
+      "definition": "記事の全文を、 #フロントマター の項目の並びと本文に分ける装置。項目ごとに、名前と、ファイルに書いてあるとおりの値を取り出す。複数行にわたる値はひとまとまりの項目として扱う。`---` の閉じ忘れなどで項目に分けられないときは「分けられない」と答える。分けた結果は #フロントマターフォーム に並べる材料になり、 #項目書き戻し器 が全文に戻す。",
+      "relations": [
+        { "type": "references", "target": "フロントマター", "context": "ssg-core", "note": "分ける相手" },
+        { "type": "references", "target": "フロントマターフォーム", "note": "並べる材料を渡す" },
+        { "type": "references", "target": "項目書き戻し器", "note": "対になる" }
+      ],
+      "src": "packages/editor/js/frontmatterFieldSplitter.js"
+    },
+    {
+      "name": "項目書き戻し器",
+      "en": "FrontmatterFieldWriter",
+      "context": "editor",
+      "domain": "solution",
+      "definition": "項目の欄で書き換えた値と本文から、記事の全文を組み立てなおす装置。書き換えた項目の行だけを差し替え、触っていない項目と、項目以外の行は、書いてあったとおりに残す。相手にするのは #項目分解器 が分けた結果。",
+      "relations": [
+        { "type": "references", "target": "項目分解器", "note": "分けた結果を相手にする" },
+        { "type": "references", "target": "フロントマターフォーム", "note": "欄で書き換えた値を受け取る" }
+      ],
+      "src": "packages/editor/js/frontmatterFieldWriter.js"
+    },
+    {
+      "name": "入力モード切り替え器",
+      "en": "InputModeSwitcher",
+      "context": "editor",
+      "domain": "solution",
+      "definition": "#入力モード を切り替える装置。切り替えるとき、書きかけの内容を次のモードの画面へ移す。項目に分けられない記事ではテキストエリアモードにとどまり、フォームモードにできない旨を作成者に示す。分けられるかは #項目分解器 に尋ね、欄を並べるのは #フォーム描画器 に任せ、最後に使ったモードは #入力モード記憶器 に預ける。",
+      "relations": [
+        { "type": "references", "target": "入力モード", "note": "実現する" },
+        { "type": "references", "target": "項目分解器", "note": "分けられるかを尋ねる" },
+        { "type": "references", "target": "フォーム描画器", "note": "欄を並べさせる" },
+        { "type": "references", "target": "入力モード記憶器", "note": "最後に使ったモードを預ける" },
+        { "type": "references", "target": "全文同期器", "note": "フォームモードのあいだ働かせる" }
+      ],
+      "src": "packages/editor/js/inputModeSwitcher.js"
+    },
+    {
+      "name": "入力モード記憶器",
+      "en": "InputModeMemory",
+      "context": "editor",
+      "domain": "solution",
+      "definition": "最後に使った #入力モード を覚えておき、次にエディタを開くとき、また別の記事を開くときに答える装置。使い手は #入力モード切り替え器 。",
+      "relations": [
+        { "type": "references", "target": "入力モード", "note": "覚える相手" },
+        { "type": "references", "target": "入力モード切り替え器", "note": "使い手" }
+      ],
+      "src": "packages/editor/js/inputModeMemory.js"
+    },
+    {
+      "name": "フォーム描画器",
+      "en": "FrontmatterFormRenderer",
+      "context": "editor",
+      "domain": "solution",
+      "definition": "項目の並びを、ひとつずつ名前と値の欄として画面に並べ、 #フロントマターフォーム を形にする装置。欄ごとの #項目の定義 を #項目定義読み取り器 に尋ね、 #項目の型 に合った欄を並べる。型ごとの欄の形は #項目の型レジストリ に尋ねる。定義の読めない書き方は、その項目の欄に添えて示す。 #値が複数ある項目 は、値1つずつの欄の並びとして出す。型の指定が無い項目の、複数行にわたる値は、見えるが書き換えられない形で出す。材料は #項目分解器 が分けた項目。",
+      "relations": [
+        { "type": "references", "target": "フロントマターフォーム", "note": "画面に出す" },
+        { "type": "references", "target": "項目分解器", "note": "材料の出どころ" },
+        { "type": "references", "target": "項目定義読み取り器", "note": "欄ごとの定義を尋ねる" },
+        { "type": "references", "target": "項目の型", "note": "型に合った欄を並べる" },
+        { "type": "references", "target": "項目の型レジストリ", "note": "型ごとの欄の形を尋ねる" },
+        { "type": "references", "target": "値が複数ある項目", "note": "値1つずつの欄の並びとして出す" },
+        { "type": "references", "target": "値の並び編集器", "note": "並びの書き換えを任せる" }
+      ],
+      "src": "packages/editor/js/frontmatterFormRenderer.js"
+    },
+    {
+      "name": "全文同期器",
+      "en": "FullTextSynchronizer",
+      "context": "editor",
+      "domain": "solution",
+      "definition": "フォームモード（ #入力モード ）で、項目の欄や本文への入力を記事の全文に反映する装置。全文の組み立ては #項目書き戻し器 に任せる。反映は作成者がテキストエリアに打ったのと同じ扱いになり、 #自動保存 と #リアルタイムプレビュー更新 の契機になる。",
+      "relations": [
+        { "type": "references", "target": "項目書き戻し器", "note": "全文の組み立てを任せる" },
+        { "type": "references", "target": "自動保存", "note": "反映が契機になる" },
+        { "type": "references", "target": "リアルタイムプレビュー更新", "note": "反映が契機になる" },
+        { "type": "references", "target": "入力モード", "note": "フォームモードのあいだ働く" }
+      ],
+      "src": "packages/editor/js/fullTextSynchronizer.js"
+    },
+    {
+      "name": "項目定義読み取り器",
+      "en": "FieldDefinitionReader",
+      "context": "editor",
+      "domain": "solution",
+      "definition": "記事のパスと項目名から、その項目の #項目の定義 を答える装置。パスに合う #テンプレート設定 は、 #テンプレートマッチャー と同じ選び方で当てる。設定に無い項目には「型の指定なし・値は1つ」と答える。読めない書き方（知らない型など）は、定義に添えて答える。",
+      "relations": [
+        { "type": "references", "target": "項目の定義", "note": "答える相手" },
+        { "type": "references", "target": "テンプレート設定", "note": "定義の出どころ" },
+        { "type": "references", "target": "テンプレートマッチャー", "note": "パスに合う設定の選び方" },
+        { "type": "references", "target": "フォーム描画器", "note": "使い手" },
+        { "type": "references", "target": "項目の型レジストリ", "note": "知っている型かを尋ねる" }
+      ],
+      "src": "packages/editor/js/fieldDefinitionReader.js"
+    },
+    {
+      "name": "値の並び編集器",
+      "en": "ValueListEditor",
+      "context": "editor",
+      "domain": "solution",
+      "definition": "#値が複数ある項目 の欄で、値を足す・外す・順番を入れ替える操作を受けて、値の並びを書き換える装置。書き換えは #全文同期器 に知らせる。足す欄では #補完コントローラー が働く。",
+      "relations": [
+        { "type": "references", "target": "値が複数ある項目", "note": "足す・外す・順番を入れ替えるを実現する" },
+        { "type": "references", "target": "フォーム描画器", "note": "欄の並びを出す" },
+        { "type": "references", "target": "全文同期器", "note": "書き換えを知らせる" },
+        { "type": "references", "target": "補完コントローラー", "note": "足す欄で働く" }
+      ],
+      "src": "packages/editor/js/valueListEditor.js"
+    },
+    {
+      "name": "項目の型レジストリ",
+      "en": "FieldTypeRegistry",
+      "context": "editor",
+      "domain": "solution",
+      "definition": "用意されている #項目の型 を、型の名前で引けるようにまとめた装置。型ごとに、欄の形、ファイルに書いてある文字と欄の値との読み書き、その欄で働く #補完対象 を答える。型を足すときは、ここに1件足す。",
+      "relations": [
+        { "type": "references", "target": "項目の型", "note": "型の名前で引ける形でまとめる" },
+        { "type": "references", "target": "補完対象", "note": "型ごとに、その欄で働く補完対象を答える" },
+        { "type": "references", "target": "フォーム描画器", "note": "使い手。型ごとの欄の形を尋ねる" },
+        { "type": "references", "target": "項目定義読み取り器", "note": "使い手。知っている型かを尋ねる" }
+      ],
+      "src": "packages/editor/js/fieldTypeRegistry.js"
+    },
+    {
+      "name": "カテゴリー補完対象",
+      "en": "CategoryCompletionTarget",
+      "context": "editor",
+      "domain": "solution",
+      "definition": "#補完対象 のうちカテゴリーを担う装置。開いている記事が属する #カテゴリーシステム で使われている #カテゴリーパス を、階層をつないだ1行の #補完候補 として挙げ、打った文字で絞り込む。選ばれた候補から、欄に入れる文字を答える。",
+      "relations": [
+        { "type": "references", "target": "補完対象", "note": "カテゴリーを担う" },
+        { "type": "references", "target": "補完候補", "note": "" },
+        { "type": "references", "target": "カテゴリーパス", "note": "補完候補になる" },
+        { "type": "references", "target": "カテゴリー候補エンドポイント", "note": "候補の出どころ" }
+      ],
+      "src": "packages/editor/js/categoryCompletionTarget.js"
+    },
+    {
+      "name": "カテゴリー候補エンドポイント",
+      "en": "CategoryCandidatesEndpoint",
+      "context": "editor",
+      "domain": "solution",
+      "definition": "記事のパスを受け取り、その記事が属する #カテゴリーシステム で使われている #カテゴリーパス の一覧を返す装置。いま手元にある #ページ をそのつど読むので、付けたばかりのカテゴリーも挙がる。どのカテゴリーシステムにも属さない記事には、空の一覧を返す。",
+      "relations": [
+        { "type": "references", "target": "カテゴリーシステム", "note": "候補の範囲を決める" },
+        { "type": "references", "target": "カテゴリーパス", "note": "挙げる相手" },
+        { "type": "references", "target": "ページ", "note": "カテゴリーパスの出どころ" },
+        { "type": "references", "target": "カテゴリー補完対象", "note": "使い手" }
+      ],
+      "src": "packages/editor/server/get_category_candidates.js"
+    },
+    {
+      "name": "選択肢",
+      "en": "FieldOptions",
+      "context": "editor",
+      "domain": "application",
+      "definition": "選択の型（ #項目の型 ）の項目に入れられる値の並び。 #テンプレート制作者 が #項目の定義 に書く。 #作成者 は、項目の欄でこの中から選ぶ。空の選択肢を書くと、作成者は何も入れないことを選べる。書かなければ、選べない。",
+      "relations": [
+        { "type": "belongs_to", "target": "項目の定義", "note": "書かれる場所" },
+        { "type": "references", "target": "項目の型", "note": "選択の型の欄に並ぶ" },
+        { "type": "references", "target": "テンプレート制作者", "context": "ssg-core", "note": "書く人" }
+      ],
+      "src": null
     },
     {
       "name": "ネイティブアプリシェル",

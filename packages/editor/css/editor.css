@@ -389,7 +389,8 @@ main:not(.sidebar-close) .editor {
 #confirmDialog .confirm-dialog-actions button.confirm-dialog-cancel:hover {
   background: #cacaca;
 }
-#editorTextArea {
+#editorTextArea,
+#bodyTextArea {
   resize: none;
   background: #cccccc;
   color: #333;
@@ -400,11 +401,208 @@ main:not(.sidebar-close) .editor {
   font-weight: 500;
   color: rgba(100,100,100,0.7);
 }
-#editorTextArea:focus {
+#editorTextArea:focus,
+#bodyTextArea:focus {
   background: #eee;
   transition: background 0.2s;
   outline: none;
   color: rgba(100,100,100,1);
+}
+.form-mode {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  /* 項目が多くても入れ物の高さを押し広げない（欄の並びのほうがスクロールする） */
+  min-height: 0;
+  overflow: hidden;
+}
+/* フォームモードの中身の高さで、上のバーと下のバーを画面の外へ押し出さない */
+.textareaAndPreview {
+  min-height: 0;
+}
+.editor-options {
+  flex-shrink: 0;
+}
+.form-mode[hidden] {
+  display: none;
+}
+#bodyTextArea {
+  flex: 1 1 0;
+  min-height: 30%;
+}
+.frontmatter-form {
+  display: flex;
+  flex-direction: column;
+  /* 右は、すぐ隣のプレビューとの間に余裕をとる */
+  padding: 2px 16px 2px 8px;
+  /* プレビューの背景が白くても境目が分かるよう、テキストエリアと同じ影を右の端に落とす。
+     ぼかしの分だけ影を縮めて、上下の縁には回り込ませない */
+  background: #eee;
+  box-shadow: inset -0.4em 0em 0.3em -0.3em rgba(0,0,0, 0.5);
+  flex: 0 1 auto;
+  min-height: 0;
+  /* 項目が多くても、フォーム全体は編集領域の4割までにとどめ、本文の欄を下へ押しやらない（超えた分は中でスクロールする） */
+  max-height: 40%;
+  overflow-y: auto;
+  border-bottom: 1px solid #666;
+}
+.frontmatter-form:empty {
+  display: none;
+}
+.frontmatter-field {
+  display: grid;
+  /* 値の列は、中の欄の幅に押し広げられずに縮む（欄が隣のプレビューへはみ出さない） */
+  grid-template-columns: 8em minmax(0, 1fr);
+  align-items: start;
+  gap: 2px 8px;
+  /* 項目どうしは、項目の中の値どうし（2px）より広く空け、線で区切る */
+  padding: 7px 0;
+}
+.frontmatter-field + .frontmatter-field {
+  border-top: 1px solid #d0d0d0;
+}
+.frontmatter-field-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.frontmatter-field-value {
+  min-width: 0;
+  padding: 2px 5px;
+  border: 1px solid #999;
+  border-radius: 3px;
+}
+.frontmatter-field-value[type="checkbox"] {
+  justify-self: start;
+  width: 16px;
+  height: 16px;
+  margin: 3px 0;
+}
+/* 数字と日付の欄は、ほかの欄より短くして見分けやすくする。列が狭くなれば、列の幅までで縮む */
+.frontmatter-field-value[type="number"],
+.frontmatter-field-value[type="date"] {
+  justify-self: start;
+  box-sizing: border-box;
+  width: 12em;
+  max-width: 100%;
+}
+.frontmatter-field-add .frontmatter-field-value[type="number"],
+.frontmatter-field-add .frontmatter-field-value[type="date"] {
+  flex: 0 1 12em;
+}
+/* 選択肢から選ぶ欄は、中身の長さに合わせ、列の幅までで縮む */
+select.frontmatter-field-value {
+  justify-self: start;
+  box-sizing: border-box;
+  min-width: 12em;
+  max-width: 100%;
+  background: #fff;
+}
+.frontmatter-field-add select.frontmatter-field-value {
+  flex: 0 1 auto;
+}
+textarea.frontmatter-field-value {
+  resize: vertical;
+  background: #e4e4e4;
+  color: #666;
+}
+.frontmatter-field-thumb {
+  grid-column: 2;
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border: 1px solid #999;
+  border-radius: 3px;
+  background: #e4e4e4;
+}
+.frontmatter-field-thumb[hidden] {
+  display: none;
+}
+.frontmatter-field-list-body,
+.frontmatter-field-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+/* 値が複数ある項目は、値の並びと足す欄を囲み、一塊に見せる */
+.frontmatter-field-list-body {
+  padding: 4px 6px;
+  border: 1px solid #c4c4c4;
+  border-radius: 4px;
+  background: #fafafa;
+}
+.frontmatter-field-item,
+.frontmatter-field-add {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.frontmatter-field-item-value {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.frontmatter-field-add .frontmatter-field-value {
+  flex: 1 1 0;
+}
+.frontmatter-field-button {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border: 1px solid #999;
+  border-radius: 3px;
+  background: #f4f4f4;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+.frontmatter-field-button:disabled {
+  color: #aaa;
+  cursor: default;
+}
+.frontmatter-field-note {
+  grid-column: 2;
+  font-size: 0.8em;
+  color: #666;
+}
+.frontmatter-field-problem,
+.frontmatter-field-drop-note {
+  color: #b03030;
+}
+/* 画像をドロップできる欄の上にファイルを運んでいるあいだ、その欄を縁取って示す */
+.frontmatter-field[data-dropping] {
+  outline: 2px dashed #4a90d9;
+  outline-offset: -2px;
+  background: #e3effb;
+}
+.frontmatter-field-note[hidden] {
+  display: none;
+}
+.input-mode-toggle {
+  display: inline-flex;
+  margin-left: 12px;
+}
+.input-mode-toggle button {
+  padding: 0 8px;
+  border: 1px solid #999;
+  background: #fff;
+  color: #555;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+.input-mode-toggle button + button {
+  border-left: 0;
+}
+.input-mode-toggle button[aria-pressed="true"] {
+  background: var(--light-green);
+  color: #fff;
+}
+#inputModeNotice:not(:empty) {
+  margin-left: 8px;
+  font-size: 0.85em;
+  color: #b04a4a;
 }
 form select {
   padding: 5px;
@@ -724,7 +922,8 @@ form select {
   .preview {
     display: none;
   }
-  #editorTextArea {
+  #editorTextArea,
+  .form-mode {
     flex-basis: 100%;
     box-shadow: none;
   }

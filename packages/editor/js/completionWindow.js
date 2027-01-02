@@ -42,6 +42,16 @@ export function measureCaretPosition(textarea, doc) {
 }
 
 /**
+ * 項目の欄の、画面上の位置を測る。補完ウィンドウは欄の左端の、すぐ下（収まらなければ上）に出す。
+ * @param {Element} input
+ * @returns {{ left: number, top: number, bottom: number }}
+ */
+export function measureFieldPosition(input) {
+  const rect = input.getBoundingClientRect()
+  return { left: rect.left, top: rect.top, bottom: rect.bottom }
+}
+
+/**
  * 補完ウィンドウを置く位置を決める。ふつうはカーソルのある行のすぐ下。
  * 下に収まらず上のほうが広いときは行の上に出し、右にはみ出すときは左へ寄せる。
  * @param {{ left: number, top: number, bottom: number }} caret カーソルの位置
@@ -60,8 +70,9 @@ export function resolveWindowPosition(caret, size, viewport) {
 /**
  * @vocab 補完ウィンドウ
  * @test tests/editor/completionWindow.test.js
- * 本文のカーソルの位置に #補完候補 を並べ、ひとつ選ばせる。
- * フォーカスは本文から動かさない（選ばずに打ち続ける入力を妨げない）。
+ * 打っている場所（本文のカーソルの位置、または項目の欄のすぐ下）に #補完候補 を並べ、ひとつ選ばせる。
+ * フォーカスは打っている場所から動かさない（選ばずに打ち続ける入力を妨げない）。
+ * 置く位置は measure が決める。項目の欄で使うときは、欄の位置を測る measure を渡す。
  * 選ぶ手段は、キー操作（使い手が move / current を呼ぶ）とクリック（onPick）の2つ。
  * @param {{ doc: Document, textarea: HTMLTextAreaElement,
  *           measure?: typeof measureCaretPosition }} deps

@@ -11,8 +11,10 @@
 /**
  * #補完対象 が満たす形。candidates は打った文字に合う補完候補を挙げ、
  * notation は選ばれた補完候補から本文に入れる記法を組み立てる。
+ * fieldValue は項目の欄に入れる値を組み立てる（項目の欄で働く補完対象だけが持つ）。
  * @typedef {{ candidates: (query: string) => Promise<CompletionCandidate[]>,
- *             notation: (candidate: CompletionCandidate) => string }} CompletionTarget
+ *             notation: (candidate: CompletionCandidate) => string,
+ *             fieldValue?: (candidate: CompletionCandidate) => string }} CompletionTarget
  */
 
 /**

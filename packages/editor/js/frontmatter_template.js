@@ -1,3 +1,5 @@
+import { toFieldDefinition } from './fieldDefinitionReader.js'
+
 /**
  * `blog.json` の `frontmatter_templates` に並ぶ1件分。`path_prefix` が適用先のディレクトリ、
  * `fields` が挿入されるフロントマターの雛形にあたる。
@@ -6,7 +8,10 @@
  * @vocab: フロントマターテンプレート
  * @vocab: ディレクトリ
  *
- * @typedef {{ path_prefix: string, fields: Object.<string, string> }} FrontmatterTemplateConfig
+ * `fields` の値は #項目の定義 。既定値だけを書く今までの書き方（文字列）と、
+ * 型・値が複数あるか・既定値を項目ごとにまとめた書き方（オブジェクト）の、どちらでもよい。
+ *
+ * @typedef {{ path_prefix: string, fields: Object.<string, import('./fieldDefinitionReader.js').FieldDefinitionConfig> }} FrontmatterTemplateConfig
  */
 
 /**
@@ -38,6 +43,7 @@ export function matchTemplate(filePath, templates) {
 /**
  * フロントマターテンプレート設定をフロントマター文字列に変換する。
  * title はファイル名から自動生成する（fields に title がある場合でもファイル名を優先）。
+ * 項目ごとにまとめた定義で書かれた項目は、その既定値を値にする（既定値が無ければ空）。
  *
  * @vocab: テンプレートインジェクター
  * @vocab: フロントマターテンプレート
@@ -48,7 +54,9 @@ export function matchTemplate(filePath, templates) {
  * @returns {string} `---\n...\n---\n` 形式のフロントマター文字列
  */
 export function buildFrontmatterString(template, baseName) {
-  const fields = { ...template.fields }
+  // 項目ごとにまとめた定義（型・既定値）からは、既定値だけを取り出す
+  const fields = Object.fromEntries(
+    Object.entries(template.fields ?? {}).map(([key, config]) => [key, toFieldDefinition(config).default]))
   // title はファイル名から自動生成
   fields.title = baseName
 

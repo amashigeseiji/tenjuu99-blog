@@ -1,26 +1,9 @@
-import { readdirSync, readFileSync, existsSync } from 'node:fs'
-import config from '@tenjuu99/blog/lib/config.js'
 import { watch } from '@tenjuu99/blog/lib/dir.js'
 import makePageData from '@tenjuu99/blog/lib/pageData.js'
+import { readArticles } from './articleReader.js'
 import { createJsonGetHandler } from './handlerFoundation.js'
 
 export const path = '/get_article_candidates'
-
-/**
- * 記事の置き場所を階層をたどって読み、記事のファイル名（置き場所からの相対パス）と中身を挙げる。
- * @param {string} dir
- * @param {string} [prefix]
- * @returns {{ filename: string, content: string }[]}
- */
-function readArticles(dir, prefix = '') {
-  if (!existsSync(dir)) return []
-  const pattern = new RegExp(`\\.(${config.allowedSrcExt})$`)
-  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-    if (entry.isDirectory()) return readArticles(`${dir}/${entry.name}`, `${prefix}${entry.name}/`)
-    if (!pattern.test(entry.name)) return []
-    return [{ filename: `${prefix}${entry.name}`, content: readFileSync(`${dir}/${entry.name}`, 'utf8') }]
-  })
-}
 
 /**
  * サイト上でその記事が開かれる宛先を組み立てる。

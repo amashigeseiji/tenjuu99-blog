@@ -100,6 +100,61 @@ describe('ドロップレシーバーはテキストエリアへの画像ドロ�
       assert.strictEqual(cancelled, true)
     })
   })
+  describe('ドロップレシーバーは、追加の途中でテキストエリアの相手が変わったとき、画像を入れずに、行き場の無くなった画像のパスを渡すことができる', () => {
+    const dropOne = { preventDefault: () => {}, dataTransfer: { files: [{ type: 'image/png', name: 'photo.png' }] } }
+
+    it('追加の途中で別の記事を開いたら、開いた記事には入れず、更新もしない。置き場はドロップしたときの記事のもの', async () => {
+      const textarea = makeFakeTextarea()
+      textarea.value = '記事Aの本文'
+      let mdFile = 'a.md'
+      const uploaded = []
+      const upload = async (file, target) => {
+        uploaded.push(target)
+        // 追加を待っているあいだに、別の記事が開かれる
+        mdFile = 'b.md'
+        textarea.value = '記事Bの本文'
+        return `/image/a/${file.name}`
+      }
+      let updated = false
+      const orphaned = []
+      initDropReceiver(textarea, () => mdFile, () => { updated = true }, null, upload, { onOrphaned: (paths) => orphaned.push(...paths) })
+      await textarea.listeners.drop(dropOne)
+      assert.deepStrictEqual(uploaded, ['a.md'])
+      assert.strictEqual(textarea.value, '記事Bの本文')
+      assert.strictEqual(updated, false)
+      assert.deepStrictEqual(orphaned, ['/image/a/photo.png'])
+    })
+    it('まとめてドロップした途中で使われなくなっても、先に入った画像は、入った時点で更新に回っている', async () => {
+      const textarea = makeFakeTextarea()
+      textarea.value = ''
+      let active = true
+      const updates = []
+      const upload = async (file) => {
+        // 2枚目の追加を待っているあいだに、入力モードが切り替わる
+        if (file.name === 'second.png') active = false
+        return `/image/a/${file.name}`
+      }
+      const orphaned = []
+      initDropReceiver(textarea, () => 'a.md', () => updates.push({ active, value: textarea.value }), null, upload,
+        { isActive: () => active, onOrphaned: (paths) => orphaned.push(...paths) })
+      await textarea.listeners.drop({ preventDefault: () => {}, dataTransfer: { files: [
+        { type: 'image/png', name: 'first.png' }, { type: 'image/png', name: 'second.png' },
+      ] } })
+      assert.deepStrictEqual(updates, [{ active: true, value: '![](/image/a/first.png)' }])
+      assert.deepStrictEqual(orphaned, ['/image/a/second.png'])
+    })
+    it('追加の途中でテキストエリアが使われなくなったら（入力モードの切り替え）、入れずに渡す', async () => {
+      const textarea = makeFakeTextarea()
+      textarea.value = '本文'
+      let active = true
+      const upload = async (file) => { active = false; return `/image/a/${file.name}` }
+      const orphaned = []
+      initDropReceiver(textarea, () => 'a.md', () => {}, null, upload, { isActive: () => active, onOrphaned: (paths) => orphaned.push(...paths) })
+      await textarea.listeners.drop(dropOne)
+      assert.strictEqual(textarea.value, '本文')
+      assert.deepStrictEqual(orphaned, ['/image/a/photo.png'])
+    })
+  })
 })
 
 // ─── 画像アップローダー ───────────────────────────────────────────────

@@ -17,7 +17,7 @@ let categoryTreeCache = null
 // @vocab: カテゴリーパス
 // @vocab: カテゴリー
 // @test: tests/category/category-tree.test.js
-function normalizeCategoryPath(category) {
+export function normalizeCategoryPath(category) {
   if (!Array.isArray(category)) {
     return []
   }
@@ -30,6 +30,37 @@ function normalizeCategoryPath(category) {
     }
   }
   return normalized
+}
+
+/**
+ * 設定から、カテゴリーシステムの並びを取り出す
+ *
+ * `categories`（配列）があればそれを、無ければ `category`（単数、後方互換）を1つのカテゴリーシステムとして使う。
+ * どちらも無ければ空配列を返す。
+ * @param {Object} conf - 設定オブジェクト
+ * @returns {Object[]} カテゴリーシステムごとの設定
+ */
+// @vocab: カテゴリーシステム
+// @test: tests/category/category-tree.test.js
+export function categorySystemsOf(conf) {
+  if (conf?.categories) {
+    return conf.categories
+  }
+  return conf?.category ? [conf.category] : []
+}
+
+/**
+ * ページが、カテゴリーシステムの対象範囲に入るかを判定する
+ *
+ * `path_filter` がページ名の先頭に合えば入る。`path_filter` が空・未設定なら全ページが入る。
+ * @param {string} pageName - ページ名（例: `book/after-rain`）
+ * @param {Object} categoryConfig - 単一カテゴリー設定オブジェクト
+ * @returns {boolean} 対象範囲に入るなら true
+ */
+// @vocab: カテゴリーシステム
+// @test: tests/category/category-tree.test.js
+export function isInCategorySystem(pageName, categoryConfig) {
+  return pageName.startsWith(categoryConfig.path_filter || '')
 }
 
 /**
