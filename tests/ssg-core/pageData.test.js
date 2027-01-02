@@ -487,3 +487,35 @@ describe('ダブルクォートの文字列は、1行で完結する値と複数
     assert.strictEqual(result.title, 'T')
   })
 })
+
+describe('config. で始まる値は、設定のキーを指すときだけ設定値に置き換わる', () => {
+  /**
+   * フロントマターの中身だけを渡して値を取り出す
+   * @param {string} body - 区切りを除いたフロントマターの中身
+   * @returns {Object<string, unknown>} フィールドの値
+   */
+  const values = (body) => parseFrontmatter(`---\n${body}\n---\n# 本文`)
+
+  it('config.<キー> に完全一致し、設定にそのキーがあれば置き換わる', () => {
+    assert.strictEqual(values('site_name: config.site_name').site_name, 'test')
+  })
+  it('config. で始まるだけの文章は文字列のまま残る', () => {
+    assert.strictEqual(values('title: config.jsの書き方').title, 'config.jsの書き方')
+  })
+  it('設定にないキーは文字列のまま残る', () => {
+    assert.strictEqual(values('title: config.no_such_key_xyz').title, 'config.no_such_key_xyz')
+  })
+  it('ドットが2つ以上ある値は文字列のまま残る', () => {
+    assert.strictEqual(values('title: config.site_name.length').title, 'config.site_name.length')
+  })
+  it('設定オブジェクト自身のプロパティでないキーは文字列のまま残る', () => {
+    assert.strictEqual(values('title: config.constructor').title, 'config.constructor')
+    assert.strictEqual(values('title: config.__proto__').title, 'config.__proto__')
+  })
+  it('config.<キー> の後ろにコードが続く値は、実行されず文字列のまま残る', () => {
+    const globalKey = '__pwned_by_frontmatter_2__'
+    const raw = `config.site_name;globalThis.${globalKey}=true`
+    assert.strictEqual(values(`site_name: ${raw}`).site_name, raw)
+    assert.strictEqual(globalThis[globalKey], undefined)
+  })
+})
